@@ -1,0 +1,267 @@
+# w65c02-10m02sce144
+
+A **W65C02S6TQG-14** single-board computer glued together by a **MAX10
+10M02SCE144** FPGA, written in **SpinalHDL**. The FPGA sits on the 65C02's bus
+and is the only thing connected to memory: it decodes addresses, generates
+chip-selects for a banked SRAM and Flash, and (eventually) the CPU clock and
+reset.
+
+Everything here is derived from
+[`Netlist_w65c02-10m02sce144_2026-07-25.enet`](Netlist_w65c02-10m02sce144_2026-07-25.enet),
+which is itself a **work in progress** -- see [Open items](#open-items) below.
+
+## Hardware (from the netlist)
+
+| Ref | Part | Role |
+|-----|------|------|
+| U1  | W65C02S6TQG-14 | CPU |
+| U2  | MAX10 10M02SCE144 (TQFP-144) | Glue logic / MMU |
+| U3  | CY7C1049GN30-10ZSXIT | 512K x8 SRAM |
+| U4  | SST39VF040704ITU | 512K x8 parallel Flash |
+| U5  | CH340E | USB-UART bridge |
+| J5  | JST BM06B-SRSS | JTAG header (TCK/TDI/TDO/TMS, pulled up via R3-R6) |
+| H1-H4 | 16-pin 2.54mm headers | Unused FPGA IO broken out for prototyping |
+
+### Bus topology
+
+- `CPU_A0-15`, `CPU_D0-7`, and every 65C02 control line (`RWB`, `SYNC`, `MLB`,
+  `VPB`, `BE`, `PHI2`, `RESB`, `RDY`, `IRQB`, `NMIB`, `SOB`) land **only on the
+  FPGA** -- the CPU talks to the FPGA, not directly to memory.
+- `CPU_A0-11` and `CPU_D0-7` are **also** wired straight to the SRAM (U3) and
+  Flash (U4) address/data pins: the low 4K address window and the data bus are
+  a shared, undecoded bus across CPU/FPGA/SRAM/Flash.
+- `PAGE0-6` (FPGA outputs) land on SRAM address `A12-18` and Flash address
+  `A12-18` -- a 7-bit bank register that extends the CPU's 4K low window into
+  the full 512K SRAM/Flash arrays. See [Memory map](#memory-map) below for how
+  the CPU controls it.
+- `SRAM_CE#`, `FLASH_CE#`, `WE#`, `OE#` (FPGA outputs) are the only
+  chip-select/strobe lines to SRAM/Flash -- all address decode and read/write
+  sequencing happens in the FPGA.
+- The CH340E USB-UART bridge connects to FPGA `RXD`/`TXD`/`RTS#`/`CTS#`
+  directly (no CPU-side UART yet), plus an activity LED (LED1) driven from the
+  CH340 itself, not the FPGA.
+
+## Memory map
+
+CPU_A15-12 (the top address nibble) select one of 16 4K windows via a page
+table (`PageTable.scala`):
+
+- **Window 0** (`$0000-$0FFF`) is hardwired to `{SRAM, bank 0}` -- not a
+  register, so it can never be banked away. This protects the zero page, the
+  stack, and the page table's own registers (all of which live in this
+  window).
+- **Windows 1-15** are real 8-bit registers at `$00F1`-`$00FF` (window *N* ->
+  `$00F0+N`), format `{memSel:1, bank:7}` (`memSel` 0 = SRAM / 1 = Flash,
+  `bank` drives the shared `PAGE[6:0]` bus). Reset default is an identity map:
+  windows 1-7 -> SRAM banks 1-7, windows 8-15 -> Flash banks 8-15 -- combined
+  with window 0's hardwired SRAM bank 0, that's bottom-32K-RAM /
+  top-32K-Flash at power-on, so the reset vector at `$FFFC/$FFFD` resolves to
+  real Flash content before software has touched the table.
+- **`$00F0`** is open/reserved -- not backed by a register (reads 0, writes
+  ignored). Earmarked for future I/O.
+- **`$00EE`/`$00EF`** are UART data/status. Currently stubbed (reads 0, writes
+  dropped) -- no real UART peripheral (baud generator, framing) exists yet.
+
+All of the above are "holes": decoded independently of the page table and
+never passed through to SRAM (`SRAM_CE#` stays inactive for them, and the
+FPGA drives `cpuD` itself on reads), so there's no bus contention between
+SRAM's own output and the FPGA's registers.
+
+### Clock / PHI2 generation
+
+A 50MHz reference clock lands on **pin 25** (`CLK0n`, single-ended -- `CLK0p`
+is unused). `CPU_PHI2` is generated from it in `Phi2Gen.scala` by counting
+reference-clock ticks in a two-phase cycle:
+
+- **LOW** (fixed) -- gives the CPU time to present the new address after the
+  previous falling edge before the page-table/hole decode is sampled.
+- **HIGH** (variable) -- the bus access window. Its length is chosen at the
+  LOW->HIGH transition from the decoded target: short for SRAM/IO-hole
+  accesses, longer for Flash (its ~70ns access time vs. SRAM's 10ns).
+
+Tick counts (`lowTicks=4`, `highTicksFast=4`, `highTicksSlow=6` -> 80ns/80ns/
+120ns) are derived from real datasheet numbers: the W65C02S6TQG-14 is rated
+for 8MHz at 3.3V (Table 6-3: `tCYC`>=125ns, `tPWH`>=62ns, `tPWL`>=63ns,
+`tADS`<=40ns, `tDSR`>=15ns -- the `-14` in the part number is a 5V rating),
+the CY7C1049GN30-10 SRAM needs <=10ns, and the SST39VF040-70 Flash needs
+<=70ns. That gives an 8-tick (160ns, 6.25MHz) SRAM/IO cycle and a 10-tick
+(200ns, 5MHz) Flash cycle, both comfortably inside the CPU's 125ns/8MHz
+minimum. FPGA-internal decode delay and board trace delay aren't
+characterized yet, so there's still margin unaccounted for either way.
+
+## Project layout
+
+```
+build.sbt                      sbt root (mirrors the atari800-spinalhdl layout)
+hdl/src/main/scala/glue/boards/ SpinalHDL board tops
+hdl/src/test/scala/glue/sim/    the sim-only 6502 CPU model + memory model (see Testing)
+boards/10m02sce144/             Quartus project (device: MAX10 10M02SCE144)
+firmware/w65c02/                cc65 (ca65/ld65) sources that run ON the W65C02, not the FPGA
+```
+
+## Building
+
+```
+sbt "hdl/runMain glue.boards.W65C02GlueTopVerilog"
+```
+
+generates `boards/10m02sce144/generated/W65C02GlueTop.v`, referenced by
+`boards/10m02sce144/w65c02_glue.qsf`. Open that `.qsf` in Quartus Prime Lite (or
+run `quartus_sh --flow compile w65c02_glue` from `boards/10m02sce144/`) to fit
+and generate a `.pof`/`.sof`.
+
+`W65C02GlueTop` now implements the page-table MMU, the I/O holes, a
+power-on reset counter for `CPU_RESB`, and the stretched-`PHI2` generator
+described above.
+
+## Testing
+
+```
+sbt hdl/test
+```
+
+runs the SpinalSim (Verilator-backed) test suite:
+
+- `PageTableSpec` -- reset defaults, register read/write, window 0 hardwiring.
+- `Phi2GenSpec` -- LOW/HIGH tick counts for both the fast and stretched paths,
+  and that `isFlash` is latched at the LOW->HIGH transition rather than
+  sampled continuously.
+- `W65C02GlueTopSpec` -- bus-level integration: SRAM/Flash chip-select decode,
+  the `$00F0` hole, a page-register write actually re-mapping a window, and
+  PHI2 stretching end-to-end.
+- `W65C02RunCodeSpec` -- actually runs 6502 code against the DUT. `Cpu6502`
+  (`hdl/src/test/scala/glue/sim/`) is a small, deliberately partial bus-cycle
+  model of the CPU (a plain Scala class, not synthesizable) driven one PHI2
+  cycle at a time by `SimSystem`, which also plays the part of SRAM/Flash
+  (`SimMemory`: two 512K byte arrays, addressed the same
+  `(page << 12) | (cpuA & 0xFFF)` way the real chips are). The opcode table is
+  a `Map[Int, () => Unit]` built from a handful of addressing-mode helpers
+  (zero-page/absolute/immediate/implied/branch) -- growing the ISA later is
+  additive (new helper if the addressing mode is new, new map entry for the
+  opcode), not a rewrite. Current test hand-assembles a program that stores
+  through window 1 while it's SRAM bank 1, rewrites window 1's page register
+  to bank 25, and confirms the very next accesses land in bank 25 instead --
+  i.e. a live remap actually redirects the bus, not just the register readback.
+- `W65C02Cc65Spec` -- the same bank-switch exercise, but built through the
+  real cc65 toolchain (`firmware/w65c02/`, see below) instead of hand-encoded
+  opcode bytes, proving the linker config/`crt0.s`/`cl65` invocation actually
+  produce something `Cpu6502` can run -- including reading the linked
+  `RESET` vector out of the binary rather than assuming an entry address.
+  Building this program (through `cl65 -t none`, not a stock cc65 target) is
+  what surfaced the need for zero-page addressing and `TXS` in `Cpu6502` in
+  the first place: ca65 silently prefers zero-page over absolute whenever an
+  operand fits in a byte, and `crt0.s` needs `TXS` to set up the stack pointer.
+
+`SimMemory` enforces real AC timing rather than just modeling function: `read`/
+`write` take the real elapsed simulated time (ns) the chip was actually
+selected for (measured in `SimSystem` from the DUT's own generated `PHI2`,
+not clk50 tick counts) and assert it met the real datasheet access time for
+whichever chip was selected (SRAM 10ns, Flash 70ns) -- this is what actually
+validates `Phi2Gen`'s tick budget against the real chips, rather than just
+the decode logic. It caught a real bug while being added: `W65C02GlueTop`
+was still instantiating `Phi2Gen` with old placeholder values
+(`lowTicks=2, highTicksSlow=8`) instead of the datasheet-derived ones set as
+`Phi2Gen`'s defaults earlier -- the explicit arguments at the call site had
+never been updated to match. Deliberately under-provisioning
+`highTicksSlow` (6 -> 2, 120ns -> 40ns) confirmed the check fires: `Flash
+(SST39VF040-70) access time violated: chip was only selected for 40.0ns,
+needs >= 70.0ns`.
+
+Bus contention is also checked, two ways:
+
+- `SimMemory.resolveChip` asserts `SRAM_CE#`/`FLASH_CE#` are never both
+  asserted at once -- two physically separate chips sharing one data bus, so
+  a decode bug selecting both would have real hardware driving conflicting
+  data onto `cpuD`. Verified by temporarily making the DUT ignore `isFlash`
+  in `FLASH_CE#`'s equation: `bus contention: SRAM_CE# and FLASH_CE# are both
+  asserted -- two chips would be driving the shared data bus at once`.
+- `SimSystem.checkControlSignals` confirms the DUT's own intent to drive
+  `cpuD` (`W65C02GlueTop.ioHoleDrivesCpuD`, tagged `simPublic` so the test
+  bench can peek it directly -- not wired out as a real port) is true in
+  exactly the one case it should be (an I/O-hole read) and never otherwise.
+  This one took two attempts to get right, which is worth knowing about: the
+  first attempt asserted that a value driven onto the bus during a write read
+  back unchanged, reasoning that if the DUT also wrongly drove `cpuD` the
+  readback would show a corrupted value. Deliberately making the DUT drive
+  `cpuD` regardless of `cpuRwb` (dropping that condition from
+  `ioHoleDrivesCpuD`) proved that assumption wrong: the test still passed.
+  SpinalHDL's `Analog` simulation doesn't model genuine multi-driver
+  electrical contention (no `x` resolution) -- it silently resolves
+  conflicting drivers, and in that scenario the resolution happened to favor
+  whichever side the test bench itself was driving, so the corrupted value
+  never appeared even though the DUT was genuinely misbehaving. Peeking the
+  DUT's own drive-intent signal directly (rather than inferring it from bus
+  values) doesn't have that blind spot, and the same deliberate-bug
+  reintroduction now fails correctly: `DUT drive-intent for cpuD was true,
+  expected false (true only for an I/O-hole read)`.
+
+Simplifications in `Cpu6502`/`SimSystem`, to revisit as more of the ISA (and
+realism) gets added: no interrupts/real stack (`sp` exists only for
+`TXS`/`TSX`, so no `JSR`/`RTS`/`BRK`/`PHA`/`PLA` yet), no indexed or indirect
+addressing modes, no page-crossing branch penalty, no real 65C02 reset
+sequence (the model's `pc` is just set directly rather than fetched from
+`$FFFC/$FFFD` -- `W65C02Cc65Spec` reads that vector out of the binary itself,
+but doesn't yet make the CPU model fetch it the way real hardware would), and
+`cpuResB` isn't waited on (the real POR counter is ~2^20 clk50 ticks, not
+worth paying in every test).
+
+## Firmware (cc65)
+
+`firmware/w65c02/` holds cc65 (`ca65`/`ld65`, via `cl65`) sources that run ON
+the W65C02 -- not the FPGA, and not synthesized. `ca65` supports full W65C02
+mode natively, matching the real chip.
+
+- `w65c02.cfg` -- linker config for the FPGA's power-on-reset default memory
+  map (see [Memory map](#memory-map)): a plain, non-banked 32K SRAM / 32K
+  Flash machine as long as nothing rewrites the page table. True bank-switched
+  (overlay) targets, and a real cl65/C runtime (constructors, BSS/DATA
+  init), are later steps -- this is assembly-only for now. Zero page is
+  deliberately restricted to `$0000`-`$00ED`: `$00EE`/`$00EF` (UART) and
+  `$00F0`-`$00FF` (page registers) are real hardware, not general-purpose zero
+  page, so nothing should ever get linked on top of them. `RAM` starts at
+  `$0200`, leaving `$0100`-`$01FF` as the 65C02's own hardware stack page.
+  `ROM` is filled to a full 32K image (`$8000`-`$FFFF`, vectors included) so
+  the linked binary can always be loaded verbatim into Flash.
+- `crt0.s` -- minimal startup (set the stack pointer, jump to `_start`); no
+  interrupt handling yet, so NMI/IRQ/BRK all point at `RESET` rather than an
+  undefined address.
+- `examples/bankswitch.s` -- the program `W65C02Cc65Spec` builds and runs.
+
+Build by hand with (from `firmware/w65c02/`):
+
+```
+cl65 -t none -C w65c02.cfg --cpu 65C02 -o out.bin crt0.s examples/bankswitch.s
+```
+
+Build intermediates (`*.o`/`*.bin`/`*.map`) are gitignored; `W65C02Cc65Spec`
+builds fresh into a temp file on every run rather than committing a binary.
+
+`W65C02GlueTop`'s `cpuD` is a real tri-state `Analog` pin (correct for
+synthesis), which SpinalSim's poke/peek API can't drive directly -- reading a
+sub-component's `Analog` port from a parent also hits a SpinalHDL Verilog
+codegen bug (the read ends up referencing the child's internal port name,
+which isn't in scope at the parent). `W65C02GlueTopSpec` works around both:
+`W65C02GlueTestHarness` exposes plain ports for the bench and ties the real
+`Analog` connection through its own local `Analog` net, and drives `clk50` by
+hand (it's a plain named port, not SpinalSim's synthetic default clock, so
+`dut.clockDomain.forkStimulus` silently drives the wrong thing here).
+
+## Open items
+
+- **Tick-count timing budget accounts for the CPU/SRAM/Flash datasheets, but
+  not FPGA-internal decode delay or board trace delay** (neither is
+  characterized yet) -- revisit once real timing closure/scope measurements
+  are available.
+- **`OE#`/`WE#` are gated by the whole HIGH phase**, not a sub-pulse within
+  it -- fine given the margin at the current tick counts, but revisit for
+  write pulse width / data hold once flash programming timing is worked out.
+- **UART (`$00EE`/`$00EF`) is a stub** -- no baud generator, framing, or FIFOs
+  yet. `RXD`/`TXD`/`RTS#`/`CTS#` are held at safe idle levels.
+- **`RTS#`/`CTS#` direction** is assumed from the CH340E datasheet (`RTS#` is a
+  CH340 output, `CTS#` is a CH340 input) -- not yet confirmed against the
+  schematic.
+- **No external reset input** exists on the netlist yet; `CPU_RESB` comes only
+  from the FPGA's internal power-on counter.
+- **Device speed grade / temperature suffix** for the Quartus `DEVICE`
+  assignment -- the netlist only gives `10M02SCE144`, no `C8G`/`I7G`/etc.
+  suffix; `w65c02_glue.qsf` uses `10M02SCE144C8G` as a placeholder.

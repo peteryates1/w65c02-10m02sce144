@@ -1,0 +1,125 @@
+package glue.sim
+
+import glue.boards.W65C02GlueTestHarness
+import spinal.core._
+import spinal.core.sim._
+
+// Drives a Cpu6502 model against a real W65C02GlueTop (via W65C02GlueTestHarness), one PHI2
+// cycle at a time: presents the CPU's next address/R-W right as a new LOW phase starts, waits
+// for the DUT's own generated PHI2 to go HIGH (the access window -- however many clk50 ticks
+// that takes, fast or stretched, is entirely the DUT's call), resolves the read/write against
+// SimMemory (or leaves the bus alone for the DUT to drive itself, on an I/O-hole read), then
+// feeds the result back into the CPU model once PHI2 falls again.
+//
+// Also checks that oeN/weN come out asserted exactly when a real memory chip is selected, and
+// that the DUT's own intent to drive cpuD (W65C02GlueTop.ioHoleDrivesCpuD, peeked directly --
+// it's tagged simPublic, not wired out as a real port) matches exactly when it should -- both
+// in checkControlSignals -- measures the real elapsed simulated time (ns) a chip was actually
+// selected for and hands it to SimMemory.read/write to enforce the real datasheet access time,
+// and resolves chip selection through SimMemory.resolveChip so it also catches SRAM_CE#/
+// FLASH_CE# both being asserted at once. This is what validates Phi2Gen's tick budget and basic
+// bus safety against the real chips, not just the decode logic.
+//
+// Deliberately does NOT wait for cpuResB to release (the real POR counter is ~2^20 clk50 ticks,
+// not worth paying in every test) -- this exercises instruction/decode/paging behavior, not the
+// reset-timing sequence itself, so the model just starts driving cycles immediately.
+class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
+
+  // period must be the REAL clk50 period (20ns, 50MHz) -- simTime() is in real simulated ns
+  // (the generated Verilog is `timescale 1ns/1ps), and SimMemory's access-time checks are only
+  // meaningful if the ticks they're counted in actually correspond to real nanoseconds.
+  def startClock(period: Long = 20): Unit = {
+    dut.io.clk50 #= false
+    fork {
+      while (true) {
+        sleep(period / 2)
+        dut.io.clk50 #= !dut.io.clk50.toBoolean
+      }
+    }
+  }
+
+  private def waitPhi2Level(level: Boolean): Unit = waitUntil(dut.io.cpuPhi2.toBoolean == level)
+
+  // Confirms oeN/weN match what the cycle we asked for actually implies, rather than trusting
+  // our own cpuRwb-driven intent the way the read/write resolution below does -- so a DUT bug
+  // that, say, forgot to assert oeN on a real memory read would fail a test instead of going
+  // unnoticed. Doesn't check pulse width/timing, only the asserted/deasserted level.
+  //
+  // Also confirms the DUT's own intent to drive cpuD (W65C02GlueTop.ioHoleDrivesCpuD) is
+  // asserted in exactly the one case it should be (a read with no memory chip selected -- an
+  // I/O-hole read) and never otherwise. This has to be a direct peek at that internal signal
+  // (accessible because it's tagged simPublic in W65C02GlueTop, not because it's wired to a
+  // port) rather than a "did the bus read back what we expected" value check: SpinalHDL's
+  // Analog simulation doesn't model genuine multi-driver electrical contention (no 'x'
+  // resolution), so a value-based check can silently pass even while the DUT wrongly drives the
+  // bus -- see SimMemory's header comment for how that was discovered.
+  private def checkControlSignals(cycle: Cpu6502#BusCycle, memorySelected: Boolean): Unit = {
+    if (cycle.isWrite) {
+      assert(dut.io.oeN.toBoolean, "oeN must stay deasserted (high) during a write cycle")
+      if (memorySelected) {
+        assert(!dut.io.weN.toBoolean, "weN must be asserted (low): a memory chip is selected for this write")
+      } else {
+        assert(dut.io.weN.toBoolean, "weN must stay deasserted (high): no memory chip is selected (I/O-hole write)")
+      }
+    } else {
+      assert(dut.io.weN.toBoolean, "weN must stay deasserted (high) during a read cycle")
+      if (memorySelected) {
+        assert(!dut.io.oeN.toBoolean, "oeN must be asserted (low): a memory chip is selected for this read")
+      } else {
+        assert(dut.io.oeN.toBoolean, "oeN must stay deasserted (high): no memory chip is selected (I/O-hole read)")
+      }
+    }
+
+    val dutDrivesCpuD = dut.dut.core.ioHoleDrivesCpuD.toBoolean
+    val expectDutDrive = !cycle.isWrite && !memorySelected
+    assert(dutDrivesCpuD == expectDutDrive,
+      s"DUT drive-intent for cpuD was $dutDrivesCpuD, expected $expectDutDrive (true only for an I/O-hole read)")
+  }
+
+  /** Runs exactly one CPU_PHI2 cycle. */
+  def runCycle(): Unit = {
+    val cycle = cpu.nextBusCycle()
+    dut.io.cpuA #= cycle.addr
+    dut.io.cpuRwb #= !cycle.isWrite
+    dut.io.cpuMlb #= true
+    dut.io.cpuVpb #= false
+    // TODO: raise cpuSync during the actual opcode-fetch cycle once the DUT does anything with it.
+    dut.io.cpuSync #= false
+
+    waitPhi2Level(true) // LOW -> HIGH: the access window (and CE#/OE#/WE#) starts here
+    val highStart = simTime()
+    sleep(1) // let the DUT's CE#/OE#/WE#/page settle before we act on them
+
+    val chip = mem.resolveChip(
+      sramSelected  = !dut.io.sramCeN.toBoolean,
+      flashSelected = !dut.io.flashCeN.toBoolean)
+    checkControlSignals(cycle, memorySelected = chip.isDefined)
+
+    // Hold the write data (or leave the bus alone, for a read) for the rest of the window; the
+    // actual read/write against SimMemory happens after we know the FULL elapsed time below.
+    if (cycle.isWrite) {
+      dut.io.busDrive #= true
+      dut.io.busValue #= cycle.writeData
+    } else {
+      dut.io.busDrive #= false
+    }
+
+    waitPhi2Level(false) // HIGH -> LOW: end of the access window
+    val elapsedNs = (simTime() - highStart).toDouble
+    dut.io.busDrive #= false
+
+    var readData = 0
+    chip match {
+      case Some(c) =>
+        val addr = mem.physAddr(dut.io.page.toInt, cycle.addr)
+        if (cycle.isWrite) mem.write(c, addr, cycle.writeData, elapsedNs)
+        else readData = mem.read(c, addr, elapsedNs)
+      case None =>
+        if (!cycle.isWrite) readData = dut.io.busRead.toInt // I/O-hole read: the DUT drives cpuD itself
+    }
+
+    cpu.completeBusCycle(readData)
+  }
+
+  def run(cycles: Int): Unit = for (_ <- 0 until cycles) runCycle()
+}
