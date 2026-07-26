@@ -2,6 +2,7 @@ package glue.boards
 
 import glue._
 import spinal.core._
+import spinal.lib.com.uart._
 
 // W65C02S (U1) <-> MAX10 10M02SCE144 (U2) glue logic / MMU.
 //
@@ -23,7 +24,8 @@ import spinal.core._
 //  - CPU_A15-12 select one of 16 4K windows via a page table; window 0 ($0000-$0FFF) is
 //    hardwired to SRAM bank 0, windows 1-15 are registers at $00F1-$00FF.
 //  - $00F0 is open/reserved (not backed by a register yet -- reads 0, writes ignored).
-//  - $00EE/$00EF are UART data/status -- currently stubbed (no real UART peripheral yet).
+//  - $00EE/$00EF are UART data/status: $00EE is data (write = TX, read = RX, clears RX-ready),
+//    $00EF is status (bit0 = RX ready, bit1 = TX ready, read-only) -- see the UART section below.
 //  - All of the above are "holes": decoded independently of the page table and never passed
 //    through to SRAM (SRAM_CE# is held inactive for them, and the FPGA drives cpuD itself on
 //    reads), so there's no bus contention between SRAM's own output and the FPGA's registers.
@@ -38,9 +40,12 @@ import spinal.core._
 //  - OE#/WE# are gated by the whole HIGH phase rather than a sub-pulse within it -- fine given
 //    the margin at these tick counts, revisit for write pulse width / data hold once flash
 //    programming timing is worked out.
-//  - UART ($00EE/$00EF) is a stub: reads return 0, writes are dropped. RXD/TXD/RTS#/CTS# are
-//    just held at safe idle levels; RTS#/CTS# direction is assumed from the CH340E datasheet
-//    (RTS# a CH340 output, CTS# a CH340 input) -- not yet confirmed against the schematic.
+//  - UART is 115200 8N1 via SpinalHDL's UartCtrl, no FIFO (a single-byte TX/RX holding
+//    register each) -- firmware must poll the status bits, matching a classic 6551/16450-style
+//    minimal UART rather than a buffered one. RTS# (input, unused) and CTS# (output, tied to
+//    "our RX holding register is empty") direction/polarity is assumed from the CH340E
+//    datasheet (RTS# a CH340 output, CTS# a CH340 input, active low) -- not yet confirmed
+//    against the schematic.
 //  - Device speed grade / temperature suffix for the Quartus DEVICE assignment is still a
 //    placeholder (10M02SCE144C8G).
 //  - No external reset input exists on the netlist yet; CPU_RESB comes from a simple internal
@@ -80,8 +85,9 @@ class W65C02GlueTop extends Component {
   noIoPrefix()
 
   val coreClock = ClockDomain(
-    clock  = io.clk50,
-    config = ClockDomainConfig(clockEdge = RISING, resetKind = BOOT)
+    clock     = io.clk50,
+    config    = ClockDomainConfig(clockEdge = RISING, resetKind = BOOT),
+    frequency = ClockDomain.FixedFrequency(50 MHz) // needed by UartCtrl's baud-rate divider
   )
 
   val core = new ClockingArea(coreClock) {
@@ -137,14 +143,62 @@ class W65C02GlueTop extends Component {
       pageTable.io.wrEn := True
     }
 
+    // ---- UART ($00EE data / $00EF status) -- 115200 8N1, no FIFO: a single-byte TX/RX holding
+    // register each, so firmware must poll status before every access (see header comment). ----
+    val uartCtrl = UartCtrl(UartCtrlInitConfig(
+      baudrate   = 115200,
+      dataLength = 7, // => 8 bits
+      parity     = UartParityType.NONE,
+      stop       = UartStopType.ONE
+    ))
+    uartCtrl.io.uart.rxd := io.rxd
+    io.txd := uartCtrl.io.uart.txd
+
+    // RX: latch a received byte into a holding register the CPU can read whenever it gets
+    // around to it, rather than requiring it to be read on the exact cycle it arrives. Only
+    // accept a new byte from the UART once the previous one has been read (uartCtrl itself
+    // holds the byte on its `read` stream meanwhile, so nothing is lost by not being ready yet).
+    val uartRxData  = Reg(Bits(8 bits)) init 0
+    val uartRxReady = Reg(Bool()) init False
+    uartCtrl.io.read.ready := !uartRxReady
+    when(uartCtrl.io.read.fire) {
+      uartRxData  := uartCtrl.io.read.payload
+      uartRxReady := True
+    }
+    // TX: a holding register of our own, NOT a one-tick pulse straight onto uartCtrl.io.write.
+    // UartCtrlTx's `ready` is not a normal level-sensitive Stream-ready: it defaults to False
+    // and only pulses True for one tick at the END of a byte's data phase, while the FSM
+    // actually *accepts* a new byte based on `valid` alone from IDLE -- so `payload` has to
+    // stay stable (from a register, not the transient cpuD bus) across the several ticks
+    // between IDLE and when DATA actually samples it, and `valid` has to stay asserted until
+    // `fire` (valid && ready) confirms the byte was taken, not just pulse once. Discovered by
+    // W65C02UartSpec's very first test reading $00EF as 0x00 instead of 0x02.
+    val uartTxBusy = Reg(Bool()) init False
+    val uartTxData = Reg(Bits(8 bits)) init 0
+    uartCtrl.io.write.valid   := uartTxBusy
+    uartCtrl.io.write.payload := uartTxData
+    when(uartCtrl.io.write.fire) { uartTxBusy := False }
+
+    val uartWriteCapture = phi2Gen.io.phaseEnd && accessWindow && !io.cpuRwb && isUartData
+    when(uartWriteCapture && !uartTxBusy) { // if busy, the write is silently dropped (no FIFO)
+      uartTxData := io.cpuD
+      uartTxBusy := True
+    }
+
+    val uartReadCapture = phi2Gen.io.phaseEnd && accessWindow && io.cpuRwb && isUartData
+    when(uartReadCapture) { uartRxReady := False }
+
+    // bit0 = RX ready, bit1 = TX ready, rest reserved/0.
+    val uartStatus = B(0, 6 bits) ## !uartTxBusy ## uartRxReady
+
+    io.cts := uartRxReady // active low (TODO above): deassert while our RX holding register is full
+
     // ---- I/O hole reads: drive cpuD ourselves instead of letting SRAM answer ----
-    val uartDataStub   = B(0, 8 bits) // TODO: real UART (baud gen, framing) not implemented yet
-    val uartStatusStub = B(0, 8 bits)
     val ioHoleReadData = Bits(8 bits)
     ioHoleReadData := B(0, 8 bits) // covers $00F0 (reserved) and the default case
     when(isPageReg)  { ioHoleReadData := pageTable.io.rdData }
-    when(isUartData) { ioHoleReadData := uartDataStub }
-    when(isUartStat) { ioHoleReadData := uartStatusStub }
+    when(isUartData) { ioHoleReadData := uartRxData }
+    when(isUartStat) { ioHoleReadData := uartStatus }
 
     // Named (not just inlined into the `when`) and simPublic (so a test harness can read it
     // cross-hierarchy without it becoming a real synthesized port) so a test harness can watch
@@ -167,9 +221,6 @@ class W65C02GlueTop extends Component {
     io.cpuIrqB := True
     io.cpuNmiB := True
     io.cpuSob  := True
-
-    io.txd := True  // UART idle mark
-    io.cts := False // TODO: confirm active sense once schematic settles
   }
 }
 

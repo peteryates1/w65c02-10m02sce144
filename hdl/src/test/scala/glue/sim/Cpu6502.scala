@@ -108,6 +108,9 @@ class Cpu6502(startPc: Int) {
     0x88 -> (() => implied(() => { y = (y - 1) & 0xFF; setZN(y) })), // DEY
     0x9A -> (() => implied(() => { sp = x })), // TXS (no flags affected)
     0xBA -> (() => implied(() => { x = sp; setZN(x) })), // TSX
+    0x29 -> (() => immediate(b => { a = a & b; setZN(a) })), // AND #imm
+    0x25 -> (() => zpReadInto(b => { a = a & b; setZN(a) })), // AND zp
+    0x2D -> (() => absReadInto(b => { a = a & b; setZN(a) })), // AND abs
     0xC9 -> (() => immediate(b => compare(a, b))), // CMP #imm
     0xC5 -> (() => zpReadInto(b => compare(a, b))), // CMP zp
     0xCD -> (() => absReadInto(b => compare(a, b))), // CMP abs

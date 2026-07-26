@@ -104,6 +104,14 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
       dut.io.busDrive #= false
     }
 
+    // For an I/O-hole read, the DUT only drives cpuD while accessWindow (PHI2 high) is
+    // asserted -- sample it NOW, not after waitPhi2Level(false) below, or PHI2 will have
+    // already fallen, the DUT's drive will have already released, and the Analog net will have
+    // reverted to undriven (reads back as 0 in Verilator, not the value that was actually
+    // driven). Discovered by W65C02UartSpec's RX test reading back 0x00 instead of the byte
+    // that dbgIoHoleReadData/dbgUartRxData confirmed was correctly latched.
+    val ioHoleReadValue = if (!cycle.isWrite && chip.isEmpty) dut.io.busRead.toInt else 0
+
     waitPhi2Level(false) // HIGH -> LOW: end of the access window
     val elapsedNs = (simTime() - highStart).toDouble
     dut.io.busDrive #= false
@@ -115,7 +123,7 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
         if (cycle.isWrite) mem.write(c, addr, cycle.writeData, elapsedNs)
         else readData = mem.read(c, addr, elapsedNs)
       case None =>
-        if (!cycle.isWrite) readData = dut.io.busRead.toInt // I/O-hole read: the DUT drives cpuD itself
+        if (!cycle.isWrite) readData = ioHoleReadValue
     }
 
     cpu.completeBusCycle(readData)

@@ -38,8 +38,9 @@ which is itself a **work in progress** -- see [Open items](#open-items) below.
   chip-select/strobe lines to SRAM/Flash -- all address decode and read/write
   sequencing happens in the FPGA.
 - The CH340E USB-UART bridge connects to FPGA `RXD`/`TXD`/`RTS#`/`CTS#`
-  directly (no CPU-side UART yet), plus an activity LED (LED1) driven from the
-  CH340 itself, not the FPGA.
+  directly, driving a real UART peripheral (see [UART](#uart) below) mapped at
+  `$00EE`/`$00EF`, plus an activity LED (LED1) driven from the CH340 itself,
+  not the FPGA.
 
 ## Memory map
 
@@ -59,13 +60,66 @@ table (`PageTable.scala`):
   real Flash content before software has touched the table.
 - **`$00F0`** is open/reserved -- not backed by a register (reads 0, writes
   ignored). Earmarked for future I/O.
-- **`$00EE`/`$00EF`** are UART data/status. Currently stubbed (reads 0, writes
-  dropped) -- no real UART peripheral (baud generator, framing) exists yet.
+- **`$00EE`/`$00EF`** are UART data/status -- see [UART](#uart) below.
 
 All of the above are "holes": decoded independently of the page table and
 never passed through to SRAM (`SRAM_CE#` stays inactive for them, and the
 FPGA drives `cpuD` itself on reads), so there's no bus contention between
 SRAM's own output and the FPGA's registers.
+
+### UART
+
+A real UART (`spinal.lib.com.uart.UartCtrl`, 115200 8N1) is mapped at
+`$00EE`/`$00EF`, no FIFO -- a single-byte TX/RX holding register each, so
+firmware must poll status before every access, like a classic 6551/16450
+rather than a buffered UART:
+
+- **`$00EE`** (data) -- write to transmit; read to receive (clears RX-ready).
+- **`$00EF`** (status, read-only) -- bit0 = RX ready, bit1 = TX ready.
+
+`firmware/w65c02/examples/echo.s` is a minimal polling echo loop exercising
+this register interface. `CTS#` reflects "our RX holding register is empty";
+`RTS#` is read but not acted on yet. Both, and the CH340E's RTS#/CTS#
+direction assumed for them, are unconfirmed against the schematic.
+
+Getting `UartCtrl` wired up correctly took two real bugs found by testing
+(`W65C02UartSpec`), both worth knowing about if this ever needs touching
+again:
+
+- **`UartCtrlTx.io.write.ready` is not a normal level-sensitive Stream-ready.**
+  It defaults to `False` and only pulses `True` for one tick at the end of a
+  byte's data phase, while the FSM actually *accepts* a new byte based on
+  `valid` alone from `IDLE`. A naive "pulse valid for one tick, read `cpuD`
+  combinationally" driver (mirroring how page-register writes are captured)
+  let stale bus data get sampled several ticks later. Fixed with a proper
+  holding register (`uartTxBusy`/`uartTxData`) that holds `payload` stable
+  and `valid` asserted until `fire` confirms the byte was actually taken.
+- **Reading `cpuD` (or any `Analog` net) after `PHI2` has already fallen
+  reads back 0, not the last-driven value** -- `SimSystem`'s I/O-hole read
+  path was sampling `busRead` *after* `waitPhi2Level(false)`, by which point
+  the DUT's drive had already released and the net had reverted to
+  undriven. This is a latent bug independent of UART specifically (it
+  affects any I/O-hole read), just never triggered before because no
+  earlier test read an I/O-hole's *value* this way. Fixed by sampling
+  `busRead` while the access window is still open.
+
+#### Testing over a real terminal
+
+`W65C02UartPtyDemo` (not a ScalaTest test -- it runs indefinitely) builds
+`echo.s`, runs it against a real `W65C02GlueTop`, and bridges the UART pins
+to a pair of Linux PTYs (`UartPty`, via `socat`; `UartBridge` bit-bangs real
+serial timing between the DUT's rxd/txd and the PTY's byte stream) so an
+actual terminal program can talk to it live:
+
+```
+sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo"
+```
+
+prints the path to connect a terminal to (e.g. `picocom -b 115200
+/tmp/w65c02-uart-term`, `screen /tmp/w65c02-uart-term 115200`, or PuTTY's
+"Serial" connection type pointing at that path, speed 115200). Verified
+end-to-end by writing bytes straight to that PTY path and confirming they
+come back correctly echoed.
 
 ### Clock / PHI2 generation
 
@@ -170,6 +224,11 @@ runs the SpinalSim (Verilator-backed) test suite:
   what surfaced the need for zero-page addressing and `TXS` in `Cpu6502` in
   the first place: ca65 silently prefers zero-page over absolute whenever an
   operand fits in a byte, and `crt0.s` needs `TXS` to set up the stack pointer.
+- `W65C02UartSpec` -- register-level and serial-waveform-level checks for the
+  real UART: status defaults, a written byte decoded correctly off `txd` at
+  115200 8N1, and a bit-banged `rxd` frame showing up correctly at `$00EE`
+  with `$00EF`'s RX-ready bit set then cleared on read. See [UART](#uart)
+  above for the two real bugs this test suite caught.
 
 `SimMemory` enforces real AC timing rather than just modeling function: `read`/
 `write` take the real elapsed simulated time (ns) the chip was actually
@@ -245,6 +304,8 @@ mode natively, matching the real chip.
   interrupt handling yet, so NMI/IRQ/BRK all point at `RESET` rather than an
   undefined address.
 - `examples/bankswitch.s` -- the program `W65C02Cc65Spec` builds and runs.
+- `examples/echo.s` -- the UART echo loop `W65C02UartPtyDemo` builds and runs
+  (see [UART](#uart)).
 
 Build by hand with (from `firmware/w65c02/`):
 
@@ -276,11 +337,11 @@ hand (it's a plain named port, not SpinalSim's synthetic default clock, so
 - **`OE#`/`WE#` are gated by the whole HIGH phase**, not a sub-pulse within
   it -- fine given the margin at the current tick counts, but revisit for
   write pulse width / data hold once flash programming timing is worked out.
-- **UART (`$00EE`/`$00EF`) is a stub** -- no baud generator, framing, or FIFOs
-  yet. `RXD`/`TXD`/`RTS#`/`CTS#` are held at safe idle levels.
-- **`RTS#`/`CTS#` direction** is assumed from the CH340E datasheet (`RTS#` is a
-  CH340 output, `CTS#` is a CH340 input) -- not yet confirmed against the
-  schematic.
+- **UART has no FIFO** (single-byte TX/RX holding registers) and no hardware
+  flow control beyond `CTS#` reflecting RX-holding-register-empty -- see
+  [UART](#uart). `RTS#`/`CTS#` direction is assumed from the CH340E datasheet
+  (`RTS#` a CH340 output, `CTS#` a CH340 input) -- not yet confirmed against
+  the schematic.
 - **No external reset input** exists on the netlist yet; `CPU_RESB` comes only
   from the FPGA's internal power-on counter.
 - **Device speed grade / temperature suffix** for the Quartus `DEVICE`
