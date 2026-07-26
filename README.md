@@ -110,6 +110,25 @@ generates `boards/10m02sce144/generated/W65C02GlueTop.v`, referenced by
 run `quartus_sh --flow compile w65c02_glue` from `boards/10m02sce144/`) to fit
 and generate a `.pof`/`.sof`.
 
+This has actually been run (Quartus Prime Lite 25.1): 0 errors, fits at 282/
+2304 LEs (12%), 145 registers, 51/101 pins (50%), all pin assignments legal.
+`w65c02_glue.sdc` constrains `clk50` plus `set_input_delay`/`set_output_delay`
+on every other port (board-trace-delay numbers are placeholders -- there's no
+PCB layout yet to measure real trace lengths from), so the design is now
+*fully* constrained and closes with positive slack in every corner (worst
+setup +1.75ns, worst hold +0.15ns, slow-85C). Getting there surfaced a real
+multicycle-path gap: every FPGA output here is a purely combinational
+function of `cpuA`/`cpuRwb` (no registered I/O stage), so plain single-
+clk50-period analysis was checking a 20ns budget against the `cpuA` ->
+`PageTable` register-array mux -> `cpuD` decode chain (6 logic levels,
+~16.5ns worst-case) -- and failed at -0.532ns before a `set_multicycle_path`
+(4 setup / 3 hold) was added reflecting that this path actually has the
+entire LOW phase (>= 4 clk50 periods) to settle, not one. This Quartus run
+does *not* validate the actual 80-120ns access-window budget against the
+external CPU/SRAM/Flash timing -- that's what SimMemory's AC-timing
+enforcement is for; ordinary per-clock-edge SDC constraints can't express a
+multi-tick external protocol window the way simulation can.
+
 `W65C02GlueTop` now implements the page-table MMU, the I/O holes, a
 power-on reset counter for `CPU_RESB`, and the stretched-`PHI2` generator
 described above.
@@ -248,10 +267,12 @@ hand (it's a plain named port, not SpinalSim's synthetic default clock, so
 
 ## Open items
 
-- **Tick-count timing budget accounts for the CPU/SRAM/Flash datasheets, but
-  not FPGA-internal decode delay or board trace delay** (neither is
-  characterized yet) -- revisit once real timing closure/scope measurements
-  are available.
+- **Tick-count timing budget accounts for the CPU/SRAM/Flash datasheets and
+  now has a real (if placeholder) number for FPGA-internal decode delay** --
+  Quartus reports the worst combinational path (`cpuA` -> `PageTable` ->
+  `cpuD`) at ~16.5ns worst-case slow-85C, comfortably inside a clk50 tick, but
+  board trace delay is still an unmeasured placeholder (2ns max/0.5ns min in
+  `w65c02_glue.sdc`) -- revisit once a real PCB layout exists.
 - **`OE#`/`WE#` are gated by the whole HIGH phase**, not a sub-pulse within
   it -- fine given the margin at the current tick counts, but revisit for
   write pulse width / data hold once flash programming timing is worked out.
