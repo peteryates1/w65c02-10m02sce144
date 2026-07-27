@@ -19,6 +19,13 @@ class SimMemorySpec extends AnyFunSuite {
     mem.write(SimMemory.Flash, targetAddr, 0x30, elapsedNs = 100.0, nowNs)
   }
 
+  private def issueProgramSequence(mem: SimMemory, targetAddr: Int, data: Int, nowNs: Double): Unit = {
+    mem.write(SimMemory.Flash, 0x5555, 0xAA, elapsedNs = 100.0, nowNs)
+    mem.write(SimMemory.Flash, 0x2AAA, 0x55, elapsedNs = 100.0, nowNs)
+    mem.write(SimMemory.Flash, 0x5555, 0xA0, elapsedNs = 100.0, nowNs)
+    mem.write(SimMemory.Flash, targetAddr, data, elapsedNs = 100.0, nowNs)
+  }
+
   test("a full unlock+erase sequence clears exactly the target 4K page to $FF") {
     val mem = new SimMemory()
     val pageBase = 0x30000 // bank 48
@@ -98,5 +105,58 @@ class SimMemorySpec extends AnyFunSuite {
     val doneValue = mem.read(SimMemory.Flash, pageBase, elapsedNs = 100.0, nowNs = doneNs)
     assert(doneValue == 0xFF,
       "the original erase should complete on schedule, unaffected by writes attempted while busy")
+  }
+
+  test("a full unlock+program sequence writes exactly the target byte after an erase") {
+    val mem = new SimMemory()
+    val addr = 0x60000
+    issueProgramSequence(mem, addr, 0x42, nowNs = 0.0)
+    val doneNs = 0.0 + 10000.0 + 1.0
+    assert(mem.read(SimMemory.Flash, addr, 100.0, doneNs) == 0x42,
+      "programming an erased ($FF) byte should write it exactly")
+    assert(mem.read(SimMemory.Flash, addr + 1, 100.0, doneNs) == 0xFF,
+      "an untouched neighboring byte must be unaffected")
+  }
+
+  test("programming can only clear bits, never set them") {
+    val mem = new SimMemory()
+    val addr = 0x60000
+    mem.flash(addr) = 0x0F // pre-existing content -- bits 4-7 already clear
+
+    // Try to program $F0 (would need to SET bits 4-7, which program can't do).
+    issueProgramSequence(mem, addr, 0xF0, nowNs = 0.0)
+    val doneNs = 0.0 + 10000.0 + 1.0
+    assert(mem.read(SimMemory.Flash, addr, 100.0, doneNs) == 0x00,
+      "programming ANDs with the existing content ($0F & $F0 = $00) -- it can't set bits back to 1")
+  }
+
+  test("Flash reads during a byte program compare against the TARGET byte's bit 7, not just wait for 1") {
+    val mem = new SimMemory() // real ~10us default byteProgramNs
+    val addr = 0x70000
+    // Target byte $42 has bit 7 CLEAR -- an erase-style "wait for bit 7 = 1" check would never
+    // complete for this target, so busy must read the complement of the target's bit 7 (1) here.
+    issueProgramSequence(mem, addr, 0x42, nowNs = 1000.0)
+
+    val stillBusy = mem.read(SimMemory.Flash, addr, elapsedNs = 100.0, nowNs = 1000.0 + 100.0)
+    assert((stillBusy & 0x80) != 0,
+      "busy read should show the COMPLEMENT of the target byte's bit 7 (target's bit 7 is 0, so busy reads 1)")
+
+    val doneNs = 1000.0 + 10000.0 + 1.0
+    val doneValue = mem.read(SimMemory.Flash, addr, elapsedNs = 100.0, nowNs = doneNs)
+    assert(doneValue == 0x42, "should read the true programmed value once busy time has elapsed")
+  }
+
+  test("an out-of-order byte during a program sequence aborts with no effect") {
+    val mem = new SimMemory()
+    val addr = 0x60000
+    mem.flash(addr) = 0x11
+
+    mem.write(SimMemory.Flash, 0x5555, 0xAA, 100.0, 0.0)
+    mem.write(SimMemory.Flash, 0x2AAA, 0x55, 100.0, 0.0)
+    mem.write(SimMemory.Flash, 0x5555, 0xA1, 100.0, 0.0) // wrong (should be $A0)
+    mem.write(SimMemory.Flash, addr, 0x42, 100.0, 0.0)
+
+    assert(mem.read(SimMemory.Flash, addr, 100.0, nowNs = 1.0) == 0x11,
+      "an aborted (out-of-order) program sequence must not write anything")
   }
 }

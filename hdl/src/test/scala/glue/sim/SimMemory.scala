@@ -29,34 +29,47 @@ package glue.sim
 // W65C02GlueTestHarness's dbgIoHoleDrivesCpuD.)
 //
 // ---- Flash command sequence (JEDEC/SST39VF040-style) ----
-// Real Flash isn't simply memory-mapped-writable: erasing requires a 6-cycle unlock+command
-// sequence written to the chip's own physical addresses $5555/$2AAA (not CPU addresses -- see
-// W65C02GlueTop's Flash bank-override register, which is what lets firmware actually reach
-// those physical addresses despite the page-table windowing). This project calls the erasable
-// unit a "page" throughout (matching the existing page-table/bank/window vocabulary) even
-// though the datasheet calls it a "sector" -- same 4KB unit, terminology only.
+// Real Flash isn't simply memory-mapped-writable: erasing and programming both require unlock
+// command sequences written to the chip's own physical addresses $5555/$2AAA (not CPU addresses
+// -- see W65C02GlueTop's Flash bank-override register, which is what lets firmware reach those
+// physical addresses despite the page-table windowing; BootstrapTop, which drives the bus
+// directly with no CPU/page-table involved at all, doesn't need that indirection). This project
+// calls the erasable unit a "page" throughout (matching the existing page-table/bank/window
+// vocabulary) even though the datasheet calls it a "sector" -- same 4KB unit, terminology only.
 //
+// Page erase (6 writes):
 //   1. $AA -> $5555   2. $55 -> $2AAA   3. $80 -> $5555
 //   4. $AA -> $5555   5. $55 -> $2AAA   6. $30 -> <any address in the target 4K-aligned page>
 //
+// Byte program (4 writes):
+//   1. $AA -> $5555   2. $55 -> $2AAA   3. $A0 -> $5555   4. <data> -> <target address>
+//
 // Any write that doesn't match the next expected (address, byte) pair resets the sequence to
 // idle with no effect -- matching real chip behavior, and consistent with plain "not a
-// recognized command" Flash writes already being a no-op. A real page erase takes a genuinely
-// long time (SST39VF040 datasheet: ~25ms typical) -- modeled for real via `pageEraseNs` rather
-// than approximated away, consistent with this project's AC-timing enforcement elsewhere. While
-// busy, Flash reads return a DQ7-data-polling-style pattern (bit 7 clear) for any address (real
-// parts are busy chip-wide during an erase, not just the target page) until enough simulated
-// time (`nowNs`, passed into read/write alongside the existing per-cycle `elapsedNs`) has
-// elapsed; writes received while busy are ignored (erase-suspend isn't modeled).
+// recognized command" Flash writes already being a no-op. Programming can only CLEAR bits
+// (1->0) -- applied as `flash(addr) &= data`, so a byte that needs to SET a bit that's currently
+// clear silently doesn't, matching real hardware (only a page erase sets bits back to 1).
 //
-// What's still NOT modeled: byte-program (writing new data into Flash -- only erase is
-// implemented, since nothing needs it yet), chip-erase (only page/sector erase), DQ6 toggle-bit
-// polling (DQ7 data polling alone is sufficient and simpler), no per-signal timing (tOE vs
-// tACE separately, address/CE#/OE# setup-to-write-end, WE# pulse width in isolation), no SRAM
-// power-up garbage (it zero-inits instead). A single "access time" threshold per chip is used
-// for both reads and writes, which happens to equal that chip's real read AND write cycle time
-// at these specific speed grades (SRAM: tAA/tACE/tRC/tWC all 10ns; Flash: TAA/TCE/TRC all 70ns)
-// -- not a coincidence worth relying on for a different part, but fine here.
+// Both operations take a genuinely long real time (SST39VF040 datasheet: ~25ms typical page
+// erase, ~10us typical byte program) -- modeled for real via `pageEraseNs`/`byteProgramNs`
+// rather than approximated away, consistent with this project's AC-timing enforcement
+// elsewhere. While busy, Flash reads return a DQ7-data-polling-style pattern for any address
+// (real parts are busy chip-wide, not just at the target) until enough simulated time (`nowNs`,
+// passed into read/write alongside the existing per-cycle `elapsedNs`) has elapsed: bit 7 reads
+// as the COMPLEMENT of the busy operation's target byte's bit 7 (erase's implicit target is
+// always $FF, so this reduces to a flat bit-7-clear during an erase -- byte program's target is
+// whatever's being written, which might itself have bit 7 clear, so comparing against the real
+// target -- not just waiting for a 1 -- is what the real datasheet's DQ7 check does, and what
+// distinguishes "done" from "still busy" correctly for both operations). Writes received while
+// busy are ignored (erase-suspend isn't modeled).
+//
+// What's still NOT modeled: chip-erase (only page/sector erase), DQ6 toggle-bit polling (DQ7
+// data polling alone is sufficient and simpler), no per-signal timing (tOE vs tACE separately,
+// address/CE#/OE# setup-to-write-end, WE# pulse width in isolation), no SRAM power-up garbage
+// (it zero-inits instead). A single "access time" threshold per chip is used for both reads and
+// writes, which happens to equal that chip's real read AND write cycle time at these specific
+// speed grades (SRAM: tAA/tACE/tRC/tWC all 10ns; Flash: TAA/TCE/TRC all 70ns) -- not a
+// coincidence worth relying on for a different part, but fine here.
 object SimMemory {
   sealed trait Chip { def label: String; def minAccessNs: Double }
   // CY7C1049GN30-10ZSXIT (Infineon datasheet): -10 speed grade, tAA/tACE max = 10ns.
@@ -75,15 +88,16 @@ object SimMemory {
   private case object EraseArmed extends FlashCmdState
   private case object EraseArmedUnlocked1 extends FlashCmdState
   private case object EraseArmedUnlocked2 extends FlashCmdState
+  private case object ProgramArmed extends FlashCmdState
 }
 
-// `pageEraseNs` defaults to the SST39VF040's real ~25ms typical page(sector)-erase time (best
-// available datasheet figure) -- tests that need to actually observe a completed erase without
-// paying that in simulated PHI2 cycles construct their own SimMemory with a short override; see
+// `pageEraseNs`/`byteProgramNs` default to the SST39VF040's real ~25ms/~10us typical times (best
+// available datasheet figures) -- tests that need to actually observe completion without paying
+// that in simulated PHI2 cycles construct their own SimMemory with a short override; see
 // SimMemorySpec (verifies the state machine/timing arithmetic directly, fast, against the real
-// default) vs. W65C02FlashCommandsSpec (verifies the real bus/firmware mechanics, using a short
-// override purely for automated-suite speed).
-class SimMemory(pageEraseNs: Double = 25000000.0) {
+// defaults) vs. W65C02FlashCommandsSpec/BootstrapTopSpec (verify the real bus mechanics, using a
+// short override purely for automated-suite speed).
+class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.0) {
   import SimMemory._
 
   val sram  = new Array[Int](512 * 1024) // zero-initialized; real SRAM powers up with garbage
@@ -92,7 +106,8 @@ class SimMemory(pageEraseNs: Double = 25000000.0) {
   val flash = Array.fill(512 * 1024)(0xFF)
 
   private var flashCmdState: FlashCmdState = Idle
-  private var eraseBusyUntilNs: Double = Double.NegativeInfinity // -infinity == not busy
+  private var busyUntilNs: Double = Double.NegativeInfinity // -infinity == not busy
+  private var busyTargetByte: Int = 0xFF // meaningful only while busy -- see class header
 
   def physAddr(page: Int, cpuA: Int): Int = ((page & 0x7F) << 12) | (cpuA & 0xFFF)
 
@@ -112,21 +127,21 @@ class SimMemory(pageEraseNs: Double = 25000000.0) {
 
   /** Reads addr from the given chip. elapsedNs is the real simulated time the chip was actually
     * selected for (CE#/OE# asserted); asserts it met the chip's access time before returning.
-    * nowNs is the absolute simulated time of this access, used only to resolve a Flash page
-    * erase's busy/done status (see the class header). */
+    * nowNs is the absolute simulated time of this access, used only to resolve a Flash
+    * erase/program operation's busy/done status (see the class header). */
   def read(chip: Chip, addr: Int, elapsedNs: Double, nowNs: Double): Int = {
     requireAccessTime(chip, elapsedNs)
     chip match {
       case Sram => sram(addr)
       case Flash =>
-        if (nowNs < eraseBusyUntilNs) 0x00 // DQ7 data polling: bit 7 clear while busy
+        if (nowNs < busyUntilNs) (~busyTargetByte) & 0x80 // DQ7 data polling -- see class header
         else flash(addr)
     }
   }
 
   /** Writes addr on the given chip, asserting elapsedNs met the chip's write-cycle time. SRAM
     * writes land directly; Flash writes are interpreted as JEDEC command-sequence bytes (see the
-    * class header) -- a write that doesn't recognizably continue or complete the sequence is a
+    * class header) -- a write that doesn't recognizably continue or complete a sequence is a
     * no-op, same as a plain data write to Flash always has been in this model. */
   def write(chip: Chip, addr: Int, data: Int, elapsedNs: Double, nowNs: Double): Unit = {
     requireAccessTime(chip, elapsedNs)
@@ -137,17 +152,24 @@ class SimMemory(pageEraseNs: Double = 25000000.0) {
   }
 
   private def flashWrite(addr: Int, data: Int, nowNs: Double): Unit = {
-    if (nowNs < eraseBusyUntilNs) return // chip ignores commands while busy (no erase-suspend)
+    if (nowNs < busyUntilNs) return // chip ignores commands while busy (no erase-suspend)
     (flashCmdState, addr, data) match {
       case (Idle, UnlockAddr1, 0xAA)                => flashCmdState = Unlocked1
       case (Unlocked1, UnlockAddr2, 0x55)            => flashCmdState = Unlocked2
       case (Unlocked2, UnlockAddr1, 0x80)            => flashCmdState = EraseArmed
+      case (Unlocked2, UnlockAddr1, 0xA0)            => flashCmdState = ProgramArmed
       case (EraseArmed, UnlockAddr1, 0xAA)           => flashCmdState = EraseArmedUnlocked1
       case (EraseArmedUnlocked1, UnlockAddr2, 0x55)  => flashCmdState = EraseArmedUnlocked2
       case (EraseArmedUnlocked2, sectorAddr, 0x30) =>
         val pageBase = sectorAddr & ~0xFFF
         for (i <- 0 until 4096) flash(pageBase + i) = 0xFF
-        eraseBusyUntilNs = nowNs + pageEraseNs
+        busyUntilNs = nowNs + pageEraseNs
+        busyTargetByte = 0xFF
+        flashCmdState = Idle
+      case (ProgramArmed, programAddr, programData) =>
+        flash(programAddr) = flash(programAddr) & programData // can only clear bits, never set
+        busyUntilNs = nowNs + byteProgramNs
+        busyTargetByte = programData
         flashCmdState = Idle
       case _ => flashCmdState = Idle // any unrecognized byte aborts the sequence, no effect
     }
