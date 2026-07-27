@@ -120,8 +120,8 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
     chip match {
       case Some(c) =>
         val addr = mem.physAddr(dut.io.page.toInt, cycle.addr)
-        if (cycle.isWrite) mem.write(c, addr, cycle.writeData, elapsedNs)
-        else readData = mem.read(c, addr, elapsedNs)
+        if (cycle.isWrite) mem.write(c, addr, cycle.writeData, elapsedNs, highStart)
+        else readData = mem.read(c, addr, elapsedNs, highStart)
       case None =>
         if (!cycle.isWrite) readData = ioHoleReadValue
     }

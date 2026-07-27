@@ -7,6 +7,10 @@
 ;   P               list all 15 page-table entries (windows 1-15)
 ;   P n             show window n's current page-table entry
 ;   P n vv          set window n's page-table entry to vv, then show it
+;   E bb            erase Flash bank bb (one 4K page -- see Flash management below)
+;   C ss dd         copy Flash bank ss's 4096 bytes into SRAM bank dd
+;   S n dd          "shadow" window n: copy its current content into SRAM bank dd, then
+;                   repoint window n at {SRAM, dd} (e.g. to patch a ROM-resident routine)
 ;
 ; All addresses/bytes are hex (no "$" prefix needed, matching WOZMON convention). The page-table
 ; commands print the window number and bank in DECIMAL (not hex) -- friendlier for a "which bank
@@ -21,6 +25,31 @@
 ; directly. Instead it patches the operand bytes of a tiny JSR/RTS pair sitting in RAM (see
 ; `trampoline` below) and calls THAT -- a standard, legitimate 6502 idiom for indirect calls
 ; (real monitors have done this since the Apple 1/KIM-1 days), not a hack specific to this board.
+;
+; Flash management ("E"/"C"/"S"): real Flash isn't simply memory-mapped-writable -- erasing needs
+; the SST39VF040's real JEDEC unlock command sequence, six writes to the chip's own physical
+; addresses $5555/$2AAA (bank 5 offset $555, bank 2 offset $AAA -- see SimMemory's header comment
+; for the full sequence). Neither bank is mapped into any window by default, and no fixed window
+; convention would reach them robustly (any window can get remapped later), so "E" instead uses
+; the glue logic's Flash bank-override register at $00F0 (see W65C02GlueTop's header comment) --
+; deliberately scoped in hardware to window 1 ONLY (not any Flash-selected window), since this
+; monitor's own code executes from Flash too (windows 8-15); a broader override would redirect
+; the CPU's own instruction fetches the instant it's enabled. Window 1 is pointed at Flash just
+; once (saved/restored around the whole operation), and the override register -- not window 1's
+; real page-table entry -- does the actual bank-hopping for each command byte. "C"/"S" don't
+; need any of this (Flash reads never require a command sequence): they just use ordinary
+; page-table writes through scratch windows 1/2.
+;
+; A second, easy-to-miss consequence of there being one physical Flash chip: it goes busy
+; CHIP-WIDE while erasing, not just in the sector being erased -- so once "E" triggers the erase,
+; the monitor's OWN code (Flash-resident, via windows 8-15) can no longer be fetched from until
+; it's done. The trigger write and poll loop therefore can't run from the monitor's normal
+; Flash-resident code at all -- they run from `erase_stub`, a small fixed routine in RAM (built
+; once at boot, the same idea as `trampoline` but with no per-call patching needed, since it
+; always targets window 1's fixed base address). Found this the hard way: the first working
+; version of "E" crashed into an unimplemented opcode the instant the erase actually started,
+; because the very next instruction fetch (the poll loop's own code) was answered with Flash's
+; busy status instead of the real opcode.
 
 .export _start
 
@@ -38,9 +67,23 @@ SCRATCH6: .res 1
 SCRATCH7: .res 1
 SCRATCH8: .res 1
 
+ERASE_BANK:    .res 1 ; E command's target bank
+SAVED_W1:      .res 1 ; window 1's real page-table entry, saved/restored around E/C
+SAVED_W2:      .res 1 ; window 2's real page-table entry, saved/restored around C/S
+SRC_BANK:      .res 1 ; C command's source Flash bank
+DST_BANK:      .res 1 ; C/S commands' destination SRAM bank
+SWITCH_WINDOW: .res 1 ; S command's window number
+COPY_SRC_PTR:  .res 2 ; copy_4k_block's source pointer (a window base address)
+COPY_DST_PTR:  .res 2 ; copy_4k_block's destination pointer (a window base address)
+COPY_COUNT:    .res 1 ; copy_4k_block's outer-loop counter
+
 .segment "BSS"
 LINE_BUF:   .res LINE_BUF_MAX
 trampoline: .res 4 ; JSR <patched addr 2 bytes> ; RTS -- see header comment
+; STA $1000 ; LDA $1000 ; BPL <back 5> ; RTS -- see header comment ("E"'s trigger+poll loop,
+; run from RAM since Flash goes chip-wide busy while erasing). No per-call patching needed
+; (always targets window 1's fixed base), so this is 9 fully fixed bytes, poked once at boot.
+erase_stub: .res 9
 
 .segment "CODE"
 
@@ -49,6 +92,26 @@ _start:
     STA trampoline     ; JSR opcode -- fixed, only the operand changes per "G"
     LDA #$60
     STA trampoline+3    ; RTS opcode
+
+    LDA #$8D            ; STA opcode
+    STA erase_stub
+    LDA #$00
+    STA erase_stub+1
+    LDA #$10
+    STA erase_stub+2    ; -> STA $1000 (the erase trigger write)
+    LDA #$AD            ; LDA opcode
+    STA erase_stub+3
+    LDA #$00
+    STA erase_stub+4
+    LDA #$10
+    STA erase_stub+5    ; -> LDA $1000 ("poll")
+    LDA #$10            ; BPL opcode
+    STA erase_stub+6
+    LDA #$FB
+    STA erase_stub+7    ; -> BPL erase_stub+3 ("poll")
+    LDA #$60
+    STA erase_stub+8    ; RTS
+
     LDA #<msg_banner
     STA STR_PTR
     LDA #>msg_banner
@@ -354,6 +417,18 @@ dispatch_not_g:
     BNE dispatch_not_p
     JMP cmd_page
 dispatch_not_p:
+    CMP #'E'
+    BNE dispatch_not_e
+    JMP cmd_erase
+dispatch_not_e:
+    CMP #'C'
+    BNE dispatch_not_c
+    JMP cmd_copy
+dispatch_not_c:
+    CMP #'S'
+    BNE dispatch_not_s
+    JMP cmd_shadow
+dispatch_not_s:
     JMP print_unknown_and_loop
 
 print_unknown_and_loop:
@@ -435,6 +510,11 @@ cmd_page:
     JMP print_unknown_and_loop
 cmd_page_have_window:
     STA SCRATCH4            ; window number
+    BNE cmd_page_valid_window
+    JMP print_unknown_and_loop ; window 0 is hardwired, not a real page register -- and $00F0
+                                ; (where "P 0 ..." would otherwise land) is the Flash
+                                ; bank-override register now, a different thing entirely
+cmd_page_valid_window:
     JSR skip_spaces
     JSR parse_byte
     BCS cmd_page_show       ; no value given -- just show the current entry
@@ -458,6 +538,184 @@ print_page_table_loop:
     INX
     CPX #$10
     BCC print_page_table_loop
+    JMP monitor_loop
+
+; copies 4096 bytes from (COPY_SRC_PTR) to (COPY_DST_PTR), advancing both pointers by one page.
+; Assumes the caller has already pointed COPY_SRC_PTR/COPY_DST_PTR at the right window base
+; addresses and configured those windows' page-table entries (or, for E, the Flash override) to
+; the right banks. Clobbers A, Y.
+copy_4k_block:
+    LDA #$10
+    STA COPY_COUNT
+copy_4k_outer:
+    LDY #$00
+copy_4k_inner:
+    LDA (COPY_SRC_PTR),Y
+    STA (COPY_DST_PTR),Y
+    INY
+    BNE copy_4k_inner
+    INC COPY_SRC_PTR+1
+    INC COPY_DST_PTR+1
+    DEC COPY_COUNT
+    BNE copy_4k_outer
+    RTS
+
+; E bb -- erase Flash bank bb (one 4K page). See the header comment for why this goes through
+; the Flash bank-override register rather than window 1's real page-table entry.
+cmd_erase:
+    LDX #$01
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_erase_have_bank
+    JMP print_unknown_and_loop
+cmd_erase_have_bank:
+    STA ERASE_BANK
+    LDA #<msg_erasing
+    STA STR_PTR
+    LDA #>msg_erasing
+    STA STR_PTR+1
+    JSR print_string
+
+    LDA $00F1
+    STA SAVED_W1
+    LDA #$80            ; {Flash, bank 0} -- bank irrelevant, about to be overridden
+    STA $00F1
+
+    LDA #$85            ; override: {enable=1, bank=5}
+    STA $00F0
+    LDA #$AA
+    STA $1555           ; window 1 base ($1000) + offset $555 -> physical $5555
+
+    LDA #$82            ; override: {enable=1, bank=2}
+    STA $00F0
+    LDA #$55
+    STA $1AAA           ; -> physical $2AAA
+
+    LDA #$85
+    STA $00F0
+    LDA #$80
+    STA $1555
+
+    LDA #$85
+    STA $00F0
+    LDA #$AA
+    STA $1555
+
+    LDA #$82
+    STA $00F0
+    LDA #$55
+    STA $1AAA
+
+    LDA ERASE_BANK
+    ORA #$80
+    STA $00F0           ; override: {enable=1, bank=ERASE_BANK} -- stays active through the
+                         ; trigger and the whole poll, both done from erase_stub in RAM (see
+                         ; header comment): Flash goes chip-wide busy once the erase starts, and
+                         ; the monitor's own code -- Flash-resident too -- can't be fetched from
+                         ; again until it's done.
+    LDA #$30
+    JSR erase_stub      ; erase_stub: STA $1000 (triggers it); poll: LDA $1000; BPL poll; RTS
+
+    LDA #$00
+    STA $00F0           ; disable the override
+    LDA SAVED_W1
+    STA $00F1           ; restore window 1's real mapping
+    JMP monitor_loop
+
+; C ss dd -- copy Flash bank ss's 4096 bytes into SRAM bank dd. No override register needed --
+; Flash reads never require a command sequence, only writes that change its content do.
+cmd_copy:
+    LDX #$01
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_copy_have_src
+    JMP print_unknown_and_loop
+cmd_copy_have_src:
+    STA SRC_BANK
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_copy_have_dst
+    JMP print_unknown_and_loop
+cmd_copy_have_dst:
+    STA DST_BANK
+
+    LDA $00F1
+    STA SAVED_W1
+    LDA $00F2
+    STA SAVED_W2
+
+    LDA SRC_BANK
+    ORA #$80            ; {Flash, ss}
+    STA $00F1
+    LDA DST_BANK
+    AND #$7F            ; {SRAM, dd}
+    STA $00F2
+
+    LDA #$00
+    STA COPY_SRC_PTR
+    LDA #$10
+    STA COPY_SRC_PTR+1  ; window 1 base = $1000
+    LDA #$00
+    STA COPY_DST_PTR
+    LDA #$20
+    STA COPY_DST_PTR+1  ; window 2 base = $2000
+    JSR copy_4k_block
+
+    LDA SAVED_W1
+    STA $00F1
+    LDA SAVED_W2
+    STA $00F2
+    JMP monitor_loop
+
+; S n dd -- "shadow" window n: copy whatever bank it currently maps to (read directly through
+; its own live mapping -- no remapping needed for the source) into SRAM bank dd via window 2,
+; then repoint window n's own page-table entry at {SRAM, dd}.
+cmd_shadow:
+    LDX #$01
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_shadow_have_window
+    JMP print_unknown_and_loop
+cmd_shadow_have_window:
+    STA SWITCH_WINDOW
+    BNE cmd_shadow_valid_window
+    JMP print_unknown_and_loop ; window 0 is hardwired -- can't be shadowed, and "STA $F0,X"
+                                ; with X=0 would otherwise land on the Flash override register
+cmd_shadow_valid_window:
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_shadow_have_dst
+    JMP print_unknown_and_loop
+cmd_shadow_have_dst:
+    STA DST_BANK
+
+    LDA $00F2
+    STA SAVED_W2
+    LDA DST_BANK
+    AND #$7F
+    STA $00F2
+
+    ; window n's base address: n<<4 as the high byte, 0 as the low byte (n is a runtime value)
+    LDA SWITCH_WINDOW
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA COPY_SRC_PTR+1
+    LDA #$00
+    STA COPY_SRC_PTR
+    STA COPY_DST_PTR
+    LDA #$20
+    STA COPY_DST_PTR+1  ; window 2 base = $2000
+    JSR copy_4k_block
+
+    LDA SAVED_W2
+    STA $00F2
+
+    LDX SWITCH_WINDOW
+    LDA DST_BANK
+    AND #$7F
+    STA $F0,X           ; repoint window n at {SRAM, dd}
     JMP monitor_loop
 
 ; prints "window N -> {SRAM|Flash, bank B}\r\n" for window SCRATCH4, register value SCRATCH5.
@@ -505,6 +763,7 @@ msg_banner:  .byte $0D,$0A,"W65C02 MONITOR",$0D,$0A,$00
 msg_prompt:  .byte $0D,$0A,"> ",$00
 msg_unknown: .byte "?",$0D,$0A,$00
 msg_running: .byte "running...",$0D,$0A,$00
+msg_erasing: .byte "erasing...",$0D,$0A,$00
 msg_window:  .byte "window ",$00
 msg_arrow:   .byte " -> {",$00
 msg_sram:    .byte "SRAM, bank ",$00

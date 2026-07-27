@@ -58,8 +58,15 @@ table (`PageTable.scala`):
   with window 0's hardwired SRAM bank 0, that's bottom-32K-RAM /
   top-32K-Flash at power-on, so the reset vector at `$FFFC/$FFFD` resolves to
   real Flash content before software has touched the table.
-- **`$00F0`** is open/reserved -- not backed by a register (reads 0, writes
-  ignored). Earmarked for future I/O.
+- **`$00F0`** is the Flash bank-override register: `{enable:1, bank:7}`, same
+  bit shape as a normal page-table entry. Whenever enabled *and* window 1
+  specifically is both the one being addressed and already Flash-selected,
+  its stored bank is substituted with this register's bank on the shared
+  `PAGE` bus. Scoped to window 1 only -- not any Flash-selected window --
+  because firmware itself executes from Flash too (windows 8-15 by
+  default); a broader override would redirect the CPU's own instruction
+  fetches the instant it's enabled (see [Flash management](#flash-management-ecs)
+  below for why this exists and how it's used).
 - **`$00EE`/`$00EF`** are UART data/status -- see [UART](#uart) below.
 
 All of the above are "holes": decoded independently of the page table and
@@ -167,13 +174,16 @@ generates `boards/10m02sce144/generated/W65C02GlueTop.v`, referenced by
 run `quartus_sh --flow compile w65c02_glue` from `boards/10m02sce144/`) to fit
 and generate a `.pof`/`.sof`.
 
-This has actually been run (Quartus Prime Lite 25.1): 0 errors, fits at 282/
-2304 LEs (12%), 145 registers, 51/101 pins (50%), all pin assignments legal.
+This has actually been run (Quartus Prime Lite 25.1): 0 errors, fits at 479/
+2304 LEs (21%), 236 registers, 51/101 pins (50%), all pin assignments legal
+(these are the current, post-UART, post-Flash-bank-override numbers -- an
+earlier revision of this doc cited a stale 282 LEs/145 registers figure
+measured before the UART peripheral existed, and never updated after).
 `w65c02_glue.sdc` constrains `clk50` plus `set_input_delay`/`set_output_delay`
 on every other port (board-trace-delay numbers are placeholders -- there's no
 PCB layout yet to measure real trace lengths from), so the design is now
 *fully* constrained and closes with positive slack in every corner (worst
-setup +1.75ns, worst hold +0.15ns, slow-85C). Getting there surfaced a real
+setup +1.406ns, worst hold +0.324ns, slow-85C). Getting there surfaced a real
 multicycle-path gap: every FPGA output here is a purely combinational
 function of `cpuA`/`cpuRwb` (no registered I/O stage), so plain single-
 clk50-period analysis was checking a 20ns budget against the `cpuA` ->
@@ -186,9 +196,10 @@ external CPU/SRAM/Flash timing -- that's what SimMemory's AC-timing
 enforcement is for; ordinary per-clock-edge SDC constraints can't express a
 multi-tick external protocol window the way simulation can.
 
-`W65C02GlueTop` now implements the page-table MMU, the I/O holes, a
-power-on reset counter for `CPU_RESB`, and the stretched-`PHI2` generator
-described above.
+`W65C02GlueTop` now implements the page-table MMU, the I/O holes (including
+the Flash bank-override register -- see [Flash management](#flash-management-ecs)
+below), a power-on reset counter for `CPU_RESB`, and the stretched-`PHI2`
+generator described above.
 
 ## Testing
 
@@ -203,8 +214,10 @@ runs the SpinalSim (Verilator-backed) test suite:
   and that `isFlash` is latched at the LOW->HIGH transition rather than
   sampled continuously.
 - `W65C02GlueTopSpec` -- bus-level integration: SRAM/Flash chip-select decode,
-  the `$00F0` hole, a page-register write actually re-mapping a window, and
-  PHI2 stretching end-to-end.
+  a page-register write actually re-mapping a window, PHI2 stretching
+  end-to-end, and the `$00F0` Flash bank-override register -- disabled by
+  default, substitutes the bank only for window 1 when it's Flash-selected,
+  and never for any other window (Flash-selected or not) or SRAM.
 - `W65C02RunCodeSpec` -- actually runs 6502 code against the DUT. `Cpu6502`
   (`hdl/src/test/scala/glue/sim/`) is a small, deliberately partial bus-cycle
   model of the CPU (a plain Scala class, not synthesizable) driven one PHI2
@@ -250,6 +263,24 @@ runs the SpinalSim (Verilator-backed) test suite:
   Uses the same `UartBridge` bit-banging `W65C02UartPtyDemo` uses for a real
   PTY, just wired to in-JVM `PipedInputStream`/`PipedOutputStream` pairs
   instead, so the whole session is a normal automated test.
+- `SimMemorySpec` -- direct, fast unit tests for `SimMemory`'s Flash
+  JEDEC command-sequence state machine (see
+  [Flash management](#flash-management-ecs) below), calling `read`/`write`
+  directly with synthetic `nowNs` values rather than driving the DUT: the
+  real unlock+erase sequence clears exactly the target 4K page to `$FF` and
+  leaves an adjacent page untouched, an out-of-order byte aborts with no
+  effect, plain (non-command) Flash writes stay a no-op, and reads show the
+  busy pattern until `nowNs` clears the real ~25ms default -- fast regardless
+  of that realistic constant, since no PHI2 cycle is ever actually driven.
+- `W65C02FlashCommandsSpec` -- builds `monitor.s` and scripts a UART session
+  covering `E`/`C`/`S` (see [Flash management](#flash-management-ecs) below)
+  against a real DUT, with a short, explicitly test-only `pageEraseNs`
+  override (`SimMemorySpec` already covers the state machine and the real
+  default's timing arithmetic directly and fast, so this test is about the
+  real bus/firmware mechanics instead). Verifies an erased page reads back
+  `$FF`, a Flash-to-SRAM copy lands the right bytes (checked via `mem.sram`
+  directly), and a shadowed window both preserves its original content and
+  becomes genuinely writable afterward.
 
 `SimMemory` enforces real AC timing rather than just modeling function: `read`/
 `write` take the real elapsed simulated time (ns) the chip was actually
@@ -370,6 +401,9 @@ accept:
 | `P` | list all 15 page-table entries (windows 1-15) |
 | `P n` | show window `n`'s current page-table entry |
 | `P n vv` | set window `n`'s page-table entry to `vv`, then show it |
+| `E bb` | erase Flash bank `bb` (one 4K page) -- see [Flash management](#flash-management-ecs) |
+| `C ss dd` | copy Flash bank `ss`'s 4096 bytes into SRAM bank `dd` |
+| `S n dd` | "shadow" window `n`: copy its current content into SRAM bank `dd`, then repoint window `n` at `{SRAM, dd}` |
 
 All addresses/bytes are hex, no `$` prefix (WOZMON convention). The one
 deliberate asymmetry: `P`'s window number and bank are printed in *decimal*
@@ -421,7 +455,67 @@ sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo monitor.s"
 
 then connect as described in [UART](#uart). Manually driven through the full
 command set (`D`/`M` round-trip, `P` both bare-list and `n vv` set, `G`
-via the trampoline) over a real PTY as part of verifying this.
+via the trampoline, and `E`/`C`/`S` -- see
+[Flash management](#flash-management-ecs) below) over a real PTY as part of
+verifying this.
+
+## Flash management (E/C/S)
+
+Real Flash (SST39VF040) isn't simply memory-mapped-writable: erasing needs
+the chip's actual JEDEC unlock command sequence, six writes to its own
+*physical* addresses `$5555`/`$2AAA` (bank 5 offset `$555`, bank 2 offset
+`$AAA` -- `page = addr >> 12`, `offset = addr & 0xFFF`):
+
+```
+1. $AA -> $5555   2. $55 -> $2AAA   3. $80 -> $5555
+4. $AA -> $5555   5. $55 -> $2AAA   6. $30 -> <any address in the target page>
+```
+
+This project calls the erasable 4KB unit a **page** throughout (matching the
+existing page-table/bank/window vocabulary), even though the datasheet calls
+it a "sector" -- terminology only, same unit. Modeled fully in `SimMemory`
+(unlock-sequence state machine, real ~25ms erase time via `DQ7`-style busy
+polling) rather than approximated away -- see the `SimMemorySpec`/
+`W65C02FlashCommandsSpec` bullets in [Testing](#testing) -- consistent with
+this project's stance elsewhere (AC-timing enforcement, `Cpu6502`'s
+cycle-accurate ISA) of not approximating real hardware behavior.
+
+Two real, non-obvious problems came up building this, both worth knowing if
+this ever needs touching again:
+
+- **Neither unlock address is reachable through any window by default**
+  (windows 1-7 -> SRAM 1-7, windows 8-15 -> Flash 8-15), and no *fixed*
+  window convention would reach them robustly either, since any window can
+  get remapped away later by other firmware. Solved with hardware: the
+  Flash bank-override register at `$00F0` (see [Memory map](#memory-map))
+  lets `E` reach both fixed banks -- and the actual erase target -- through
+  window 1 alone, without ever rewriting window 1's *real* page-table entry
+  more than once each way (saved at the start, restored at the end).
+- **The override is deliberately scoped to window 1 only, not any
+  Flash-selected window.** The first working version applied it to whichever
+  window was currently addressed; the instant `E` enabled it, the CPU's own
+  next instruction fetch -- also Flash-selected, via window 8 where
+  `monitor.s` itself lives -- got silently redirected into the override's
+  bank too, corrupting execution. Confirmed by `W65C02FlashCommandsSpec`
+  crashing into an unimplemented opcode the moment an erase actually
+  started.
+- **A second, easy-to-miss consequence of there being one physical Flash
+  chip: it goes busy *chip-wide* while erasing, not just in the page being
+  erased** -- so once triggered, `monitor.s`'s own Flash-resident code can't
+  be fetched from again until it's done, even for banks that aren't the
+  erase target. `E`'s trigger write and poll loop therefore can't run from
+  the monitor's normal code at all; they run from `erase_stub`, a small
+  fixed routine built once in RAM at boot (the same idea as `trampoline` for
+  `G`, but needing no per-call patching, since it always targets window 1's
+  fixed base address). Found this the same way as the first bug: the
+  erase-triggering write worked, but the very next instruction fetch (the
+  poll loop's own code) came back as Flash's busy status instead of a real
+  opcode.
+
+`C`/`S` don't need any of this -- Flash reads never require a command
+sequence, only writes that change its content do -- so they just use
+ordinary page-table writes through scratch windows 1/2 (`C`) or window 2
+alongside whichever window is being shadowed (`S`).
 
 ## Open items
 

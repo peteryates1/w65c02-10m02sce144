@@ -78,7 +78,7 @@ class W65C02GlueTopSpec extends AnyFunSuite {
     }
   }
 
-  test("$00F0 (open hole) never selects SRAM or Flash, and reads back 0") {
+  test("$00F0 (Flash bank-override register) is disabled by default and reads back 0") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 3) { dut =>
       startClock(dut)
       idle(dut)
@@ -86,11 +86,64 @@ class W65C02GlueTopSpec extends AnyFunSuite {
       step(dut, 20)
 
       for (_ <- 0 until 20) {
-        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for the $00F0 hole")
-        assert(dut.io.flashCeN.toBoolean, "flashCeN must never assert for the $00F0 hole")
+        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for the $00F0 hole itself")
+        assert(dut.io.flashCeN.toBoolean, "flashCeN must never assert for the $00F0 hole itself")
         step(dut)
       }
-      assert(dut.io.busRead.toInt == 0, "$00F0 is reserved/unbacked and should read 0")
+      assert(dut.io.busRead.toInt == 0, "the override register should reset disabled (0), same as before it existed")
+    }
+  }
+
+  test("$00F0's override substitutes the bank only for window 1, never other windows (even Flash ones) or SRAM") {
+    SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 6) { dut =>
+      startClock(dut)
+      idle(dut)
+
+      // Point window 1 at Flash (any bank -- about to be overridden), so the override has a
+      // Flash-selected window 1 to actually apply to.
+      dut.io.cpuA #= 0x00F1
+      dut.io.cpuRwb #= false
+      dut.io.busDrive #= true
+      dut.io.busValue #= 0x80 // {Flash, bank 0}
+      step(dut, 20)
+
+      // Enable the override: {enable=1, bank=99}.
+      dut.io.cpuA #= 0x00F0
+      dut.io.busValue #= (0x80 | 99)
+      step(dut, 20)
+      dut.io.busDrive #= false
+      dut.io.cpuRwb #= true
+
+      // Window 1 (now Flash-selected) should read the overridden bank 99.
+      dut.io.cpuA #= 0x1000
+      step(dut, 20)
+      assert(dut.io.page.toInt == 99, s"window 1 should read the overridden bank 99, got ${dut.io.page.toInt}")
+      var sawFlashSelected = false
+      for (_ <- 0 until 20) {
+        if (!dut.io.flashCeN.toBoolean) sawFlashSelected = true
+        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for a Flash-selected window")
+        step(dut)
+      }
+      assert(sawFlashSelected, "window 1 should still be Flash-selected -- the override only changes the bank")
+
+      // Window 8 defaults to {Flash, bank 8} -- a DIFFERENT Flash-selected window must be
+      // completely unaffected. This is the whole point of scoping the override to window 1 only:
+      // firmware itself executes from Flash through windows 8-15, and a broader override would
+      // redirect the CPU's own instruction fetches the instant it's enabled (found the hard way,
+      // via W65C02FlashCommandsSpec crashing into an unimplemented opcode).
+      dut.io.cpuA #= 0x8000
+      step(dut, 20)
+      assert(dut.io.page.toInt == 8, s"window 8 must be unaffected by the override, got ${dut.io.page.toInt}")
+
+      // Window 5 defaults to {SRAM, bank 5} -- the override must not apply here either.
+      dut.io.cpuA #= 0x5000
+      step(dut, 20)
+      assert(dut.io.page.toInt == 5,
+        s"window 5 (SRAM) must be unaffected by the Flash override, got ${dut.io.page.toInt}")
+      for (_ <- 0 until 20) {
+        assert(dut.io.flashCeN.toBoolean, "flashCeN must never assert for an SRAM-selected window, override or not")
+        step(dut)
+      }
     }
   }
 

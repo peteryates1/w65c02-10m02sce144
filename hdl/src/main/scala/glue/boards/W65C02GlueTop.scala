@@ -23,7 +23,17 @@ import spinal.lib.com.uart._
 // Memory map / MMU (see PageTable for the full writeup):
 //  - CPU_A15-12 select one of 16 4K windows via a page table; window 0 ($0000-$0FFF) is
 //    hardwired to SRAM bank 0, windows 1-15 are registers at $00F1-$00FF.
-//  - $00F0 is open/reserved (not backed by a register yet -- reads 0, writes ignored).
+//  - $00F0 is the Flash bank-override register: {enable:1, bank:7}, same bit shape as a normal
+//    page-table entry. Whenever enabled AND window 1 specifically is both the one being
+//    addressed and already Flash-selected, its stored bank is substituted with this register's
+//    bank on the shared PAGE bus (chip-select/PHI2-stretching still key off window 1's own
+//    Flash/SRAM bit, untouched by this). Scoped to window 1 only -- not any Flash-selected
+//    window -- because firmware itself executes from Flash too (windows 8-15 by default);
+//    applying the override more broadly would redirect the CPU's own instruction fetches the
+//    instant it's enabled. Lets firmware reach Flash's fixed JEDEC command addresses (banks 5/2
+//    -- see the Flash management section below) through window 1 (its designated scratch window
+//    for this) without rewriting and restoring window 1's real page-table entry for every
+//    command byte. Every other window, and SRAM entirely, is never affected by this register.
 //  - $00EE/$00EF are UART data/status: $00EE is data (write = TX, read = RX, clears RX-ready),
 //    $00EF is status (bit0 = RX ready, bit1 = TX ready, read-only) -- see the UART section below.
 //  - All of the above are "holes": decoded independently of the page table and never passed
@@ -106,11 +116,11 @@ class W65C02GlueTop extends Component {
     val zpByte     = io.cpuA(7 downto 0).asUInt
     val isZeroPage = topByte === U(0, 8 bits)
 
-    val isPageReg  = isZeroPage && zpByte >= U(0xF1, 8 bits) && zpByte <= U(0xFF, 8 bits)
-    val isPageOpen = isZeroPage && zpByte === U(0xF0, 8 bits)
-    val isUartData = isZeroPage && zpByte === U(0xEE, 8 bits)
-    val isUartStat = isZeroPage && zpByte === U(0xEF, 8 bits)
-    val isIoHole   = isPageReg || isPageOpen || isUartData || isUartStat
+    val isPageReg         = isZeroPage && zpByte >= U(0xF1, 8 bits) && zpByte <= U(0xFF, 8 bits)
+    val isFlashOverrideReg = isZeroPage && zpByte === U(0xF0, 8 bits)
+    val isUartData        = isZeroPage && zpByte === U(0xEE, 8 bits)
+    val isUartStat        = isZeroPage && zpByte === U(0xEF, 8 bits)
+    val isIoHole   = isPageReg || isFlashOverrideReg || isUartData || isUartStat
 
     val pageTable = new PageTable
     pageTable.io.pageSel := pageSel
@@ -121,7 +131,21 @@ class W65C02GlueTop extends Component {
 
     val entry   = pageTable.io.entry
     val isFlash = entry(7)
-    io.page := entry(6 downto 0)
+
+    // Flash bank-override register ($00F0) -- see the class header comment above. Scoped to
+    // window 1 ONLY, not "any Flash-selected window": this board's own firmware executes from
+    // Flash too (windows 8-15, by default), so if the override applied to every Flash-selected
+    // window, enabling it would instantly redirect the CPU's own next instruction fetch (through
+    // whichever window it's currently executing from) into the override's bank as well,
+    // corrupting execution -- found via W65C02FlashCommandsSpec crashing into an unimplemented
+    // opcode the moment "E" enabled the override. Window 1 is never where code executes (it's
+    // the monitor's designated scratch window for this), so restricting the override to it keeps
+    // instruction fetches through any other Flash window completely unaffected.
+    val flashOverride = Reg(Bits(8 bits)) init 0
+    val flashOverrideEnable = flashOverride(7)
+    val flashOverrideBank   = flashOverride(6 downto 0)
+    val flashOverrideActive = isFlash && flashOverrideEnable && (pageSel === U(1, 4 bits))
+    io.page := flashOverrideActive ? flashOverrideBank | entry(6 downto 0)
 
     // ---- stretched PHI2 ----
     val phi2Gen = new Phi2Gen(lowTicks = 4, highTicksFast = 4, highTicksSlow = 6)
@@ -141,6 +165,12 @@ class W65C02GlueTop extends Component {
     val writeCapture = phi2Gen.io.phaseEnd && accessWindow && !io.cpuRwb && isPageReg
     when(writeCapture) {
       pageTable.io.wrEn := True
+    }
+
+    val flashOverrideWriteCapture =
+      phi2Gen.io.phaseEnd && accessWindow && !io.cpuRwb && isFlashOverrideReg
+    when(flashOverrideWriteCapture) {
+      flashOverride := io.cpuD
     }
 
     // ---- UART ($00EE data / $00EF status) -- 115200 8N1, no FIFO: a single-byte TX/RX holding
@@ -195,10 +225,11 @@ class W65C02GlueTop extends Component {
 
     // ---- I/O hole reads: drive cpuD ourselves instead of letting SRAM answer ----
     val ioHoleReadData = Bits(8 bits)
-    ioHoleReadData := B(0, 8 bits) // covers $00F0 (reserved) and the default case
-    when(isPageReg)  { ioHoleReadData := pageTable.io.rdData }
-    when(isUartData) { ioHoleReadData := uartRxData }
-    when(isUartStat) { ioHoleReadData := uartStatus }
+    ioHoleReadData := B(0, 8 bits) // default case (never actually selects a real hole)
+    when(isPageReg)          { ioHoleReadData := pageTable.io.rdData }
+    when(isFlashOverrideReg) { ioHoleReadData := flashOverride }
+    when(isUartData)         { ioHoleReadData := uartRxData }
+    when(isUartStat)         { ioHoleReadData := uartStatus }
 
     // Named (not just inlined into the `when`) and simPublic (so a test harness can read it
     // cross-hierarchy without it becoming a real synthesized port) so a test harness can watch

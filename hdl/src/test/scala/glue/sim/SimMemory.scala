@@ -3,8 +3,9 @@ package glue.sim
 // Byte-addressable stand-ins for the board's SRAM (U3) and Flash (U4): 512K each, addressed as
 // (page << 12) | (cpuA & 0xFFF) -- exactly how the real chips see it, since PAGE[6:0] drives
 // their upper address bits (A12-18) while CPU_A0-11 wires straight through (see
-// W65C02GlueTop's header comment). Flash is read-only here (no SST39VF040 command-sequence /
-// programming model yet); SRAM is plain read/write.
+// W65C02GlueTop's header comment). SRAM is plain read/write; Flash models the SST39VF040's real
+// JEDEC command-sequence software interface -- see the Flash command-sequence section below --
+// rather than being simply memory-mapped-writable.
 //
 // AC timing IS enforced (not just modeled functionally): read()/write() take the real elapsed
 // simulation time (ns) that CE#/OE#/WE# were actually asserted for -- see SimSystem, which
@@ -27,28 +28,71 @@ package glue.sim
 // of inferring it from bus values -- see SimSystem.checkControlSignals and
 // W65C02GlueTestHarness's dbgIoHoleDrivesCpuD.)
 //
-// What's still NOT modeled: no per-signal timing (tOE vs tACE separately, address/CE#/OE#
-// setup-to-write-end, WE# pulse width in isolation), no Flash program/erase timing (writes to
-// Flash are a no-op, so there's nothing to time), no SRAM power-up garbage (it zero-inits
-// instead). A single "access time" threshold per chip is used for both reads and writes, which
-// happens to equal that chip's real read AND write cycle time at these specific speed grades
-// (SRAM: tAA/tACE/tRC/tWC all 10ns; Flash: TAA/TCE/TRC all 70ns) -- not a coincidence worth
-// relying on for a different part, but fine here.
+// ---- Flash command sequence (JEDEC/SST39VF040-style) ----
+// Real Flash isn't simply memory-mapped-writable: erasing requires a 6-cycle unlock+command
+// sequence written to the chip's own physical addresses $5555/$2AAA (not CPU addresses -- see
+// W65C02GlueTop's Flash bank-override register, which is what lets firmware actually reach
+// those physical addresses despite the page-table windowing). This project calls the erasable
+// unit a "page" throughout (matching the existing page-table/bank/window vocabulary) even
+// though the datasheet calls it a "sector" -- same 4KB unit, terminology only.
+//
+//   1. $AA -> $5555   2. $55 -> $2AAA   3. $80 -> $5555
+//   4. $AA -> $5555   5. $55 -> $2AAA   6. $30 -> <any address in the target 4K-aligned page>
+//
+// Any write that doesn't match the next expected (address, byte) pair resets the sequence to
+// idle with no effect -- matching real chip behavior, and consistent with plain "not a
+// recognized command" Flash writes already being a no-op. A real page erase takes a genuinely
+// long time (SST39VF040 datasheet: ~25ms typical) -- modeled for real via `pageEraseNs` rather
+// than approximated away, consistent with this project's AC-timing enforcement elsewhere. While
+// busy, Flash reads return a DQ7-data-polling-style pattern (bit 7 clear) for any address (real
+// parts are busy chip-wide during an erase, not just the target page) until enough simulated
+// time (`nowNs`, passed into read/write alongside the existing per-cycle `elapsedNs`) has
+// elapsed; writes received while busy are ignored (erase-suspend isn't modeled).
+//
+// What's still NOT modeled: byte-program (writing new data into Flash -- only erase is
+// implemented, since nothing needs it yet), chip-erase (only page/sector erase), DQ6 toggle-bit
+// polling (DQ7 data polling alone is sufficient and simpler), no per-signal timing (tOE vs
+// tACE separately, address/CE#/OE# setup-to-write-end, WE# pulse width in isolation), no SRAM
+// power-up garbage (it zero-inits instead). A single "access time" threshold per chip is used
+// for both reads and writes, which happens to equal that chip's real read AND write cycle time
+// at these specific speed grades (SRAM: tAA/tACE/tRC/tWC all 10ns; Flash: TAA/TCE/TRC all 70ns)
+// -- not a coincidence worth relying on for a different part, but fine here.
 object SimMemory {
   sealed trait Chip { def label: String; def minAccessNs: Double }
   // CY7C1049GN30-10ZSXIT (Infineon datasheet): -10 speed grade, tAA/tACE max = 10ns.
   case object Sram extends Chip { val label = "SRAM (CY7C1049GN30-10)"; val minAccessNs = 10.0 }
   // SST39VF040-70 (Microchip/SST datasheet): -70 speed grade, TAA/TCE max = 70ns.
   case object Flash extends Chip { val label = "Flash (SST39VF040-70)"; val minAccessNs = 70.0 }
+
+  // Physical Flash addresses (not CPU addresses) for the JEDEC unlock sequence.
+  private val UnlockAddr1 = 0x5555 // bank 5, offset $555
+  private val UnlockAddr2 = 0x2AAA // bank 2, offset $AAA
+
+  private sealed trait FlashCmdState
+  private case object Idle extends FlashCmdState
+  private case object Unlocked1 extends FlashCmdState
+  private case object Unlocked2 extends FlashCmdState
+  private case object EraseArmed extends FlashCmdState
+  private case object EraseArmedUnlocked1 extends FlashCmdState
+  private case object EraseArmedUnlocked2 extends FlashCmdState
 }
 
-class SimMemory {
+// `pageEraseNs` defaults to the SST39VF040's real ~25ms typical page(sector)-erase time (best
+// available datasheet figure) -- tests that need to actually observe a completed erase without
+// paying that in simulated PHI2 cycles construct their own SimMemory with a short override; see
+// SimMemorySpec (verifies the state machine/timing arithmetic directly, fast, against the real
+// default) vs. W65C02FlashCommandsSpec (verifies the real bus/firmware mechanics, using a short
+// override purely for automated-suite speed).
+class SimMemory(pageEraseNs: Double = 25000000.0) {
   import SimMemory._
 
   val sram  = new Array[Int](512 * 1024) // zero-initialized; real SRAM powers up with garbage
   // Real Flash reads all-0xFF when erased/unprogrammed -- match that rather than Scala's
   // default zero-fill, in case anything ever depends on "unprogrammed" content.
   val flash = Array.fill(512 * 1024)(0xFF)
+
+  private var flashCmdState: FlashCmdState = Idle
+  private var eraseBusyUntilNs: Double = Double.NegativeInfinity // -infinity == not busy
 
   def physAddr(page: Int, cpuA: Int): Int = ((page & 0x7F) << 12) | (cpuA & 0xFFF)
 
@@ -67,22 +111,45 @@ class SimMemory {
       f"${chip.label} access time violated: chip was only selected for $elapsedNs%.1fns, needs >= ${chip.minAccessNs}%.1fns")
 
   /** Reads addr from the given chip. elapsedNs is the real simulated time the chip was actually
-    * selected for (CE#/OE# asserted); asserts it met the chip's access time before returning. */
-  def read(chip: Chip, addr: Int, elapsedNs: Double): Int = {
+    * selected for (CE#/OE# asserted); asserts it met the chip's access time before returning.
+    * nowNs is the absolute simulated time of this access, used only to resolve a Flash page
+    * erase's busy/done status (see the class header). */
+  def read(chip: Chip, addr: Int, elapsedNs: Double, nowNs: Double): Int = {
     requireAccessTime(chip, elapsedNs)
     chip match {
-      case Sram  => sram(addr)
-      case Flash => flash(addr)
+      case Sram => sram(addr)
+      case Flash =>
+        if (nowNs < eraseBusyUntilNs) 0x00 // DQ7 data polling: bit 7 clear while busy
+        else flash(addr)
     }
   }
 
-  /** Writes addr on the given chip, asserting elapsedNs met the chip's write-cycle time. Flash
-    * writes are still a no-op (see class header) -- only the timing is checked, not applied. */
-  def write(chip: Chip, addr: Int, data: Int, elapsedNs: Double): Unit = {
+  /** Writes addr on the given chip, asserting elapsedNs met the chip's write-cycle time. SRAM
+    * writes land directly; Flash writes are interpreted as JEDEC command-sequence bytes (see the
+    * class header) -- a write that doesn't recognizably continue or complete the sequence is a
+    * no-op, same as a plain data write to Flash always has been in this model. */
+  def write(chip: Chip, addr: Int, data: Int, elapsedNs: Double, nowNs: Double): Unit = {
     requireAccessTime(chip, elapsedNs)
     chip match {
       case Sram  => sram(addr) = data
-      case Flash => // read-only in this model
+      case Flash => flashWrite(addr, data & 0xFF, nowNs)
+    }
+  }
+
+  private def flashWrite(addr: Int, data: Int, nowNs: Double): Unit = {
+    if (nowNs < eraseBusyUntilNs) return // chip ignores commands while busy (no erase-suspend)
+    (flashCmdState, addr, data) match {
+      case (Idle, UnlockAddr1, 0xAA)                => flashCmdState = Unlocked1
+      case (Unlocked1, UnlockAddr2, 0x55)            => flashCmdState = Unlocked2
+      case (Unlocked2, UnlockAddr1, 0x80)            => flashCmdState = EraseArmed
+      case (EraseArmed, UnlockAddr1, 0xAA)           => flashCmdState = EraseArmedUnlocked1
+      case (EraseArmedUnlocked1, UnlockAddr2, 0x55)  => flashCmdState = EraseArmedUnlocked2
+      case (EraseArmedUnlocked2, sectorAddr, 0x30) =>
+        val pageBase = sectorAddr & ~0xFFF
+        for (i <- 0 until 4096) flash(pageBase + i) = 0xFF
+        eraseBusyUntilNs = nowNs + pageEraseNs
+        flashCmdState = Idle
+      case _ => flashCmdState = Idle // any unrecognized byte aborts the sequence, no effect
     }
   }
 }

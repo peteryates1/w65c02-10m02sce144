@@ -6,7 +6,9 @@ import spinal.core._
 // Flash. Window 0 ($0000-$0FFF) is hardwired to {SRAM, bank 0} -- it holds the zero page, the
 // stack, and this table's own registers, so it can never be remapped without stranding all
 // three. Windows 1-15 are real registers, exposed on the bus at $00F0+N by the caller (window
-// 1 -> $00F1, window 15 -> $00FF; $00F0 itself is not backed by this table). Entry format:
+// 1 -> $00F1, window 15 -> $00FF; $00F0 itself is not backed by this table -- it's a separate
+// Flash bank-override register implemented in W65C02GlueTop, not part of this 16-window table).
+// Entry format:
 //   bit 7   : memory select (0 = SRAM, 1 = Flash)
 //   bit 6-0 : bank number (0-127), drives the shared PAGE[6:0] bus
 // Reset default is an identity map: windows 1-7 -> SRAM banks 1-7, windows 8-15 -> Flash banks
