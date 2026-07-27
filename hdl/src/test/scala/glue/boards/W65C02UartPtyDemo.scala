@@ -7,20 +7,23 @@ import java.io.File
 import java.nio.file.Files
 import scala.sys.process._
 
-// Interactive demo, NOT an automated test: builds firmware/w65c02/examples/echo.s, runs it on
-// the simulated CPU against a real W65C02GlueTop, and bridges the UART pins to a pair of Linux
-// PTYs (see UartPty/UartBridge) so a real terminal program can talk to it live -- type a
-// character, see it echoed back by the actual firmware running against the actual glue logic.
+// Interactive demo, NOT an automated test: builds a firmware source file (defaults to
+// firmware/w65c02/examples/echo.s), runs it on the simulated CPU against a real W65C02GlueTop,
+// and bridges the UART pins to a pair of Linux PTYs (see UartPty/UartBridge) so a real terminal
+// program can talk to it live -- type a character, see it handled by the actual firmware running
+// against the actual glue logic.
 //
 // Run with (from the project root):
-//   sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo"
+//   sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo"              (defaults to examples/echo.s)
+//   sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo monitor.s"    (or any other firmware path,
+//                                                                      resolved relative to firmware/w65c02)
 // then, once it prints the "connect your terminal" path, in another shell:
 //   picocom -b 115200 /tmp/w65c02-uart-term        (or: screen /tmp/w65c02-uart-term 115200)
 // PuTTY also works here (Linux build): connection type "Serial", serial line
 // /tmp/w65c02-uart-term, speed 115200.
 //
 // Runs forever (until killed with Ctrl+C) since it's waiting on a human typing, not asserting
-// anything automatically -- see W65C02UartSpec for the automated register/waveform-level tests.
+// anything automatically -- see W65C02UartSpec/W65C02MonitorSpec for the automated tests.
 object W65C02UartPtyDemo extends App {
 
   // `Test/runMain`'s working directory isn't the same as `testOnly`'s (hdl/, per
@@ -47,8 +50,10 @@ object W65C02UartPtyDemo extends App {
     Files.readAllBytes(outFile.toPath).map(_ & 0xFF)
   }
 
-  println("Building firmware/w65c02/examples/echo.s ...")
-  val image = build("examples/echo.s")
+  private val sourceRelPath = if (args.nonEmpty) args(0) else "examples/echo.s"
+
+  println(s"Building firmware/w65c02/$sourceRelPath ...")
+  val image = build(sourceRelPath)
   assert(image.length == 0x8000, s"expected a full 32K ROM image, got ${image.length} bytes")
 
   val pty = new UartPty(oursPath, theirsPath)

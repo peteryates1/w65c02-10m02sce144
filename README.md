@@ -105,21 +105,24 @@ again:
 
 #### Testing over a real terminal
 
-`W65C02UartPtyDemo` (not a ScalaTest test -- it runs indefinitely) builds
-`echo.s`, runs it against a real `W65C02GlueTop`, and bridges the UART pins
-to a pair of Linux PTYs (`UartPty`, via `socat`; `UartBridge` bit-bangs real
-serial timing between the DUT's rxd/txd and the PTY's byte stream) so an
-actual terminal program can talk to it live:
+`W65C02UartPtyDemo` (not a ScalaTest test -- it runs indefinitely) builds a
+firmware source (`args(0)`, default `examples/echo.s`), runs it against a
+real `W65C02GlueTop`, and bridges the UART pins to a pair of Linux PTYs
+(`UartPty`, via `socat`; `UartBridge` bit-bangs real serial timing between
+the DUT's rxd/txd and the PTY's byte stream) so an actual terminal program
+can talk to it live:
 
 ```
-sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo"
+sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo"            # examples/echo.s
+sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo monitor.s"  # or any other firmware
 ```
 
 prints the path to connect a terminal to (e.g. `picocom -b 115200
 /tmp/w65c02-uart-term`, `screen /tmp/w65c02-uart-term 115200`, or PuTTY's
 "Serial" connection type pointing at that path, speed 115200). Verified
-end-to-end by writing bytes straight to that PTY path and confirming they
-come back correctly echoed.
+end-to-end both ways: writing bytes straight to that PTY path and confirming
+`echo.s` sends them back correctly, and driving a full monitor command
+session the same way -- see [Monitor](#monitor-v1) below.
 
 ### Clock / PHI2 generation
 
@@ -209,12 +212,21 @@ runs the SpinalSim (Verilator-backed) test suite:
   (`SimMemory`: two 512K byte arrays, addressed the same
   `(page << 12) | (cpuA & 0xFFF)` way the real chips are). The opcode table is
   a `Map[Int, () => Unit]` built from a handful of addressing-mode helpers
-  (zero-page/absolute/immediate/implied/branch) -- growing the ISA later is
-  additive (new helper if the addressing mode is new, new map entry for the
-  opcode), not a rewrite. Current test hand-assembles a program that stores
-  through window 1 while it's SRAM bank 1, rewrites window 1's page register
-  to bank 25, and confirms the very next accesses land in bank 25 instead --
-  i.e. a live remap actually redirects the bus, not just the register readback.
+  (zero-page/absolute/indexed/indirect-indexed/immediate/implied/branch/stack)
+  -- growing the ISA later is additive (new helper if the addressing mode is
+  new, new map entry for the opcode), not a rewrite. Current test
+  hand-assembles a program that stores through window 1 while it's SRAM bank
+  1, rewrites window 1's page register to bank 25, and confirms the very next
+  accesses land in bank 25 instead -- i.e. a live remap actually redirects the
+  bus, not just the register readback.
+- `Cpu6502Spec` -- direct unit tests for `Cpu6502` itself, against a trivial
+  flat 64K memory array rather than the full DUT/Verilator -- fast, and
+  exercises `JSR`/`RTS`/stack round-trips, `ADC`/`SBC` carry/overflow,
+  indexed/indirect addressing (including that page-crossing costs the real
+  extra cycle -- and only when it actually crosses, for reads; writes always
+  pay it), and confirms the exact cycle counts, not just final register
+  values (e.g. asserting a page-crossing load *hasn't* completed yet after
+  only the non-crossing cycle count).
 - `W65C02Cc65Spec` -- the same bank-switch exercise, but built through the
   real cc65 toolchain (`firmware/w65c02/`, see below) instead of hand-encoded
   opcode bytes, proving the linker config/`crt0.s`/`cl65` invocation actually
@@ -229,6 +241,15 @@ runs the SpinalSim (Verilator-backed) test suite:
   115200 8N1, and a bit-banged `rxd` frame showing up correctly at `$00EE`
   with `$00EF`'s RX-ready bit set then cleared on read. See [UART](#uart)
   above for the two real bugs this test suite caught.
+- `W65C02MonitorSpec` -- builds `firmware/w65c02/monitor.s` (see
+  [Monitor](#monitor-v1) below) and drives a full scripted UART session
+  against it: boot banner, a `D`/`M` deposit/examine round-trip, a `P n vv`
+  bank redirect (verified by planting a sentinel byte at the new bank and
+  reading it back through the remapped window, not by peeking the page
+  register directly), and a `G` call that returns via the RAM trampoline.
+  Uses the same `UartBridge` bit-banging `W65C02UartPtyDemo` uses for a real
+  PTY, just wired to in-JVM `PipedInputStream`/`PipedOutputStream` pairs
+  instead, so the whole session is a normal automated test.
 
 `SimMemory` enforces real AC timing rather than just modeling function: `read`/
 `write` take the real elapsed simulated time (ns) the chip was actually
@@ -273,15 +294,21 @@ Bus contention is also checked, two ways:
   reintroduction now fails correctly: `DUT drive-intent for cpuD was true,
   expected false (true only for an I/O-hole read)`.
 
-Simplifications in `Cpu6502`/`SimSystem`, to revisit as more of the ISA (and
-realism) gets added: no interrupts/real stack (`sp` exists only for
-`TXS`/`TSX`, so no `JSR`/`RTS`/`BRK`/`PHA`/`PLA` yet), no indexed or indirect
-addressing modes, no page-crossing branch penalty, no real 65C02 reset
-sequence (the model's `pc` is just set directly rather than fetched from
-`$FFFC/$FFFD` -- `W65C02Cc65Spec` reads that vector out of the binary itself,
-but doesn't yet make the CPU model fetch it the way real hardware would), and
-`cpuResB` isn't waited on (the real POR counter is ~2^20 clk50 ticks, not
-worth paying in every test).
+`Cpu6502` models real 6502 bus-cycle timing fully rather than approximating
+it -- including the page-crossing penalty cycle for indexed/indirect
+addressing (absolute,X/Y, `(zp),Y`) and for taken branches -- since this
+project's whole point is testing the custom stretched-clock generator against
+real timing, not just functional behavior. Remaining simplifications in
+`Cpu6502`/`SimSystem`, to revisit as more of the ISA gets added: no
+interrupts (`IRQ`/`NMI`/`BRK`/`RTI`), no decimal (BCD) mode for `ADC`/`SBC`,
+indexed/indirect addressing only covers `LDA`/`STA` so far (zero-page,X,
+absolute,X/Y, `(zp),Y` -- add more opcodes against the same addressing-mode
+helpers as firmware needs them; `(zp,X)` indexed-indirect isn't implemented
+at all yet), no real 65C02 reset sequence (the model's `pc` is just set
+directly rather than fetched from `$FFFC/$FFFD` -- `W65C02Cc65Spec` reads
+that vector out of the binary itself, but doesn't yet make the CPU model
+fetch it the way real hardware would), and `cpuResB` isn't waited on (the
+real POR counter is ~2^20 clk50 ticks, not worth paying in every test).
 
 ## Firmware (cc65)
 
@@ -305,7 +332,10 @@ mode natively, matching the real chip.
   undefined address.
 - `examples/bankswitch.s` -- the program `W65C02Cc65Spec` builds and runs.
 - `examples/echo.s` -- the UART echo loop `W65C02UartPtyDemo` builds and runs
-  (see [UART](#uart)).
+  by default (see [UART](#uart)).
+- `monitor.s` -- the monitor (see [Monitor](#monitor-v1) below). Lives at the
+  top level rather than under `examples/` since it's the actual firmware, not
+  a throwaway exercise program.
 
 Build by hand with (from `firmware/w65c02/`):
 
@@ -325,6 +355,73 @@ which isn't in scope at the parent). `W65C02GlueTopSpec` works around both:
 `Analog` connection through its own local `Analog` net, and drives `clk50` by
 hand (it's a plain named port, not SpinalSim's synthetic default clock, so
 `dut.clockDomain.forkStimulus` silently drives the wrong thing here).
+
+## Monitor (v1)
+
+`firmware/w65c02/monitor.s` is a minimal WOZMON-style command interpreter
+over the UART console -- boot to a banner, then repeatedly prompt `> ` and
+accept:
+
+| Command | Effect |
+|---|---|
+| `M aaaa` | examine 16 bytes starting at `aaaa` |
+| `D aaaa bb [bb...]` | deposit one or more bytes starting at `aaaa` |
+| `G aaaa` | call (`JSR`) `aaaa`; control returns here if/when it `RTS`s |
+| `P` | list all 15 page-table entries (windows 1-15) |
+| `P n` | show window `n`'s current page-table entry |
+| `P n vv` | set window `n`'s page-table entry to `vv`, then show it |
+
+All addresses/bytes are hex, no `$` prefix (WOZMON convention). The one
+deliberate asymmetry: `P`'s window number and bank are printed in *decimal*
+(e.g. `window 1 -> {SRAM, bank 25}`) even though the `vv` argument that
+produced that bank is typed in hex (`P 1 19` -- `$19` = 25) -- a bank/window
+count reads more naturally as a plain number than a hex index.
+
+No program loader in v1 (deferred to later) -- `G` is the only way to run
+something, and it has to already be resident (deposited with `D`, or already
+sitting in Flash/SRAM).
+
+**Indirect JSR via a RAM trampoline**: the 6502 has no `JSR (indirect)`
+instruction (and `Cpu6502` doesn't implement `JMP (indirect)` either), so `G`
+can't jump to a runtime address directly. Instead it patches the two operand
+bytes of a tiny `JSR`/`RTS` pair sitting in RAM (`trampoline`, in the `BSS`
+segment -- has to be RAM since ROM/Flash can't be self-modified) and calls
+*that*. This is a standard, legitimate 6502 idiom for indirect calls (real
+monitors have done this since the Apple 1/KIM-1 days), not a hack specific to
+this board.
+
+**Zero-page usage** (within `w65c02.cfg`'s `$0000`-`$00ED` general-purpose
+range): `STR_PTR` (2 bytes, argument to `print_string`), `ARG_ADDR` (2 bytes,
+the parsed address argument -- also the base for `(ARG_ADDR),Y`
+dereferencing in `M`/`D`), and eight one-byte scratch cells for
+parsing/decimal-printing. The command-line buffer itself (`LINE_BUF`, 40
+bytes) lives in ordinary RAM (`BSS`), not zero page.
+
+Building the monitor is what drove most of `Cpu6502`'s ISA growth this round
+-- see the `Cpu6502`/`Cpu6502Spec` bullets in [Testing](#testing). What it
+actually exercises: real `JSR`/`RTS`/stack (subroutines -- `PHA`/`PLA` too,
+saving `A` around `print_hex_byte`'s nibble split), `BCC`/`BCS` (hex-digit
+validation), `ADC`/`SBC` (hex-digit and decimal-digit arithmetic), `ASL A`/
+`ORA` (nibble packing), `INC` (digit counters), and indexed/indirect
+addressing (`(ARG_ADDR),Y` for examine/deposit at a runtime address,
+`zp,X`/`abs,X`/`abs,Y` for buffer indexing). A few other additions from the
+same round -- `BPL`/`BMI`/`BVC`/`BVS`, `TAX`/`TAY`/`TXA`/`TYA`, `DEC`, `EOR`
+-- were natural companions to add alongside those (same addressing-mode
+helpers, cheap once the infrastructure existed) but aren't exercised by
+`monitor.s` itself yet.
+
+Verified two ways: `W65C02MonitorSpec` (see [Testing](#testing)) scripts a
+full automated command sequence, and `W65C02UartPtyDemo` -- now parameterized
+to take a firmware source path as `args(0)` (default `examples/echo.s`)
+rather than being echo-only -- runs it live against a real terminal:
+
+```
+sbt "hdl/Test/runMain glue.boards.W65C02UartPtyDemo monitor.s"
+```
+
+then connect as described in [UART](#uart). Manually driven through the full
+command set (`D`/`M` round-trip, `P` both bare-list and `n vv` set, `G`
+via the trampoline) over a real PTY as part of verifying this.
 
 ## Open items
 
