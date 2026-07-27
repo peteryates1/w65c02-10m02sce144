@@ -36,12 +36,14 @@ class W65C02FlashCommandsSpec extends AnyFunSuite {
 
   test("monitor.s: E erases a page, C copies Flash->SRAM, S shadows a window into writable RAM") {
     val image = build("monitor.s")
-    assert(image.length == 0x8000, s"expected a full 32K ROM image, got ${image.length} bytes")
+    assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
 
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
       val mem = new SimMemory(pageEraseNs = 1000.0) // short, test-only -- see class header
-      for (i <- image.indices) mem.flash(0x8000 + i) = image(i)
-      val resetVector = mem.flash(0xFFFC) | (mem.flash(0xFFFD) << 8)
+      // image covers $F000-$FFFF; window 15 (the monitor's boot page) defaults to Flash bank 0,
+      // so it loads verbatim at physical offset 0.
+      for (i <- image.indices) mem.flash(0 + i) = image(i)
+      val resetVector = mem.flash(0x0FFC) | (mem.flash(0x0FFD) << 8)
 
       val cpu = new Cpu6502(startPc = resetVector)
       val sys = new SimSystem(dut, cpu, mem)
@@ -94,10 +96,13 @@ class W65C02FlashCommandsSpec extends AnyFunSuite {
       assert(mem.sram(mem.physAddr(page = 0x10, cpuA = 0)) == 0x99, "copied byte 0 should match the Flash source")
       assert(mem.sram(mem.physAddr(page = 0x10, cpuA = 1)) == 0xAB, "copied byte 1 should match the Flash source")
 
-      // ---- S 8 20 -- shadow window 8 (default Flash bank 8) into SRAM bank $20: confirm the
-      // original content survived the copy, and that the window is now genuinely writable (a D
-      // deposit actually sticks -- proving it's RAM-backed now, unlike the original Flash
-      // mapping, not just that the printed confirmation looked right).
+      // ---- S 8 20 -- shadow window 8 into SRAM bank $20. Window 8 is SRAM by default now (only
+      // window 15 defaults to Flash), so first explicitly point it at {Flash, bank 8} via "P"
+      // (an otherwise-unused bank -- not the monitor's own live code, which now lives in bank 0
+      // via window 15) before planting the sentinel, to genuinely exercise "shadow a Flash-mapped
+      // window" rather than one that's already SRAM-backed.
+      send("P 8 88\r") // {Flash, bank 8}: 0x88 = 0x80 | 8
+      expect("P 8 88\r\nwindow 8 -> {Flash, bank 8}\r\n\r\n> ")
       mem.flash(mem.physAddr(page = 8, cpuA = 0)) = 0x42
       send("S 8 20\r")
       expect("S 8 20\r\n\r\n> ")
@@ -105,9 +110,7 @@ class W65C02FlashCommandsSpec extends AnyFunSuite {
         "shadow copy should preserve window 8's original content")
 
       // D through window 8 should now actually mutate SRAM bank $20 directly -- proving the
-      // window is genuinely RAM-backed, not just that a printed confirmation looked right. (Not
-      // checked via "M 8000": bank 8 is the live monitor image itself, so bytes beyond the one
-      // sentinel this test controls hold real, unpredictable-to-a-reader code, not zeros.)
+      // window is genuinely RAM-backed, not just that a printed confirmation looked right.
       send("D 8000 EA\r")
       expect("D 8000 EA\r\n\r\n> ")
       assert(mem.sram(mem.physAddr(page = 0x20, cpuA = 0)) == 0xEA,

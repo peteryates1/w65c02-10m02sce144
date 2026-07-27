@@ -8,7 +8,7 @@ import spinal.core.sim._
 // exercising the whole stack together: instruction fetch/execute, the SRAM/Flash chip-select
 // decode, and a live page-table remap actually redirecting where a window's reads/writes land.
 //
-// Program (starts at $8000, which defaults to Flash bank 8 -- see PageTable's reset map):
+// Program (starts at $8000, which defaults to SRAM bank 8 -- see PageTable's reset map):
 //   $8000  A9 42        LDA #$42
 //   $8002  8D 00 10     STA $1000       ; window 1 is still {SRAM, bank 1} here
 //   $8005  A9 19        LDA #$19        ; {SRAM, bank 25} -- see PageTable's entry format
@@ -37,9 +37,10 @@ class W65C02RunCodeSpec extends AnyFunSuite {
   test("bank-switching window 1 via its page register redirects subsequent SRAM accesses") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
       val mem = new SimMemory
-      // Program lives in Flash bank 8 (physAddr(8, $8000) == 0x8000, i.e. bank*4096 + offset).
+      // Program lives in SRAM bank 8 (physAddr(8, $8000) == 0x8000, i.e. bank*4096 + offset) --
+      // window 8 defaults to {SRAM, bank 8} now (only window 15 defaults to Flash).
       for ((b, i) <- BankSwitchProgram.bytes.zipWithIndex) {
-        mem.flash(mem.physAddr(page = 8, cpuA = BankSwitchProgram.startAddr + i)) = b
+        mem.sram(mem.physAddr(page = 8, cpuA = BankSwitchProgram.startAddr + i)) = b
       }
       // Sentinel in bank 1 (window 1's default mapping): must NOT be what ends up read back
       // after the remap, or the remap didn't actually take effect.

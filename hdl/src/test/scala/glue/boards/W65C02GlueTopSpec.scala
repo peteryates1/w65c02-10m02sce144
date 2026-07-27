@@ -60,21 +60,39 @@ class W65C02GlueTopSpec extends AnyFunSuite {
     }
   }
 
-  test("window 8 ($8000) reads select Flash bank 8 by default (reset identity map)") {
+  test("window 15 ($F000) reads select Flash bank 0 by default -- the sole boot page") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 2) { dut =>
+      startClock(dut)
+      idle(dut)
+      dut.io.cpuA #= 0xF000
+      step(dut, 20)
+
+      assert(dut.io.page.toInt == 0, "window 15 must default to Flash bank 0")
+      var sawFlashSelected = false
+      for (_ <- 0 until 20) {
+        if (!dut.io.flashCeN.toBoolean) sawFlashSelected = true
+        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for window 15")
+        step(dut)
+      }
+      assert(sawFlashSelected, "flashCeN should assert at some point while addressing window 15")
+    }
+  }
+
+  test("window 8 ($8000) reads select SRAM bank 8 by default -- only window 15 is Flash by default") {
+    SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 7) { dut =>
       startClock(dut)
       idle(dut)
       dut.io.cpuA #= 0x8000
       step(dut, 20)
 
       assert(dut.io.page.toInt == 8, "window 8 must default to bank 8")
-      var sawFlashSelected = false
+      var sawSramSelected = false
       for (_ <- 0 until 20) {
-        if (!dut.io.flashCeN.toBoolean) sawFlashSelected = true
-        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for window 8")
+        if (!dut.io.sramCeN.toBoolean) sawSramSelected = true
+        assert(dut.io.flashCeN.toBoolean, "flashCeN must never assert for window 8 by default")
         step(dut)
       }
-      assert(sawFlashSelected, "flashCeN should assert at some point while addressing window 8")
+      assert(sawSramSelected, "sramCeN should assert at some point while addressing window 8")
     }
   }
 
@@ -126,14 +144,14 @@ class W65C02GlueTopSpec extends AnyFunSuite {
       }
       assert(sawFlashSelected, "window 1 should still be Flash-selected -- the override only changes the bank")
 
-      // Window 8 defaults to {Flash, bank 8} -- a DIFFERENT Flash-selected window must be
+      // Window 15 defaults to {Flash, bank 0} -- a DIFFERENT Flash-selected window must be
       // completely unaffected. This is the whole point of scoping the override to window 1 only:
-      // firmware itself executes from Flash through windows 8-15, and a broader override would
-      // redirect the CPU's own instruction fetches the instant it's enabled (found the hard way,
-      // via W65C02FlashCommandsSpec crashing into an unimplemented opcode).
-      dut.io.cpuA #= 0x8000
+      // firmware itself executes from Flash through window 15 (its boot page), and a broader
+      // override would redirect the CPU's own instruction fetches the instant it's enabled
+      // (found the hard way, via W65C02FlashCommandsSpec crashing into an unimplemented opcode).
+      dut.io.cpuA #= 0xF000
       step(dut, 20)
-      assert(dut.io.page.toInt == 8, s"window 8 must be unaffected by the override, got ${dut.io.page.toInt}")
+      assert(dut.io.page.toInt == 0, s"window 15 must be unaffected by the override, got ${dut.io.page.toInt}")
 
       // Window 5 defaults to {SRAM, bank 5} -- the override must not apply here either.
       dut.io.cpuA #= 0x5000
@@ -209,9 +227,9 @@ class W65C02GlueTopSpec extends AnyFunSuite {
       idle(dut)
 
       val sramHighTicks  = measureHighTicks(dut, 0x1000) // window 1, default SRAM
-      val flashHighTicks = measureHighTicks(dut, 0x8000) // window 8, default Flash
+      val flashHighTicks = measureHighTicks(dut, 0xF000) // window 15, default (and only) Flash
       assert(flashHighTicks > sramHighTicks,
-        s"Flash access (window 8, $flashHighTicks ticks) should hold PHI2 high longer than " +
+        s"Flash access (window 15, $flashHighTicks ticks) should hold PHI2 high longer than " +
           s"an SRAM access (window 1, $sramHighTicks ticks)")
     }
   }

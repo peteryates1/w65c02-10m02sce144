@@ -34,12 +34,14 @@ class W65C02MonitorSpec extends AnyFunSuite {
 
   test("monitor.s: boot banner, D/M round-trip, P bank-switch, and G call-and-return all work over UART") {
     val image = build("monitor.s")
-    assert(image.length == 0x8000, s"expected a full 32K ROM image, got ${image.length} bytes")
+    assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
 
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
       val mem = new SimMemory
-      for (i <- image.indices) mem.flash(0x8000 + i) = image(i)
-      val resetVector = mem.flash(0xFFFC) | (mem.flash(0xFFFD) << 8)
+      // image covers $F000-$FFFF; window 15 (the monitor's boot page) defaults to Flash bank 0,
+      // so it loads verbatim at physical offset 0.
+      for (i <- image.indices) mem.flash(0 + i) = image(i)
+      val resetVector = mem.flash(0x0FFC) | (mem.flash(0x0FFD) << 8)
 
       val cpu = new Cpu6502(startPc = resetVector)
       val sys = new SimSystem(dut, cpu, mem)

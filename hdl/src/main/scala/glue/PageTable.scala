@@ -11,10 +11,13 @@ import spinal.core._
 // Entry format:
 //   bit 7   : memory select (0 = SRAM, 1 = Flash)
 //   bit 6-0 : bank number (0-127), drives the shared PAGE[6:0] bus
-// Reset default is an identity map: windows 1-7 -> SRAM banks 1-7, windows 8-15 -> Flash banks
-// 8-15 -- together with window 0's hardwired SRAM bank 0, that gives bottom-32K-RAM /
-// top-32K-Flash at power-on, so the CPU can find a sane reset vector in Flash at $FFFC/$FFFD
-// before software has touched the table.
+// Reset default is all-SRAM except one boot page: windows 1-14 -> SRAM banks 1-14, window 15 ->
+// {Flash, bank 0} -- together with window 0's hardwired SRAM bank 0, that gives 15 SRAM windows
+// plus exactly one 4K Flash window at power-on, so the CPU finds a sane reset vector at
+// $FFFC/$FFFD (physically Flash bank 0's own $0FFC/$0FFD) before software has touched the table.
+// Any firmware that needs more than one page of Flash maps additional windows itself once
+// running (see the Flash bank-override register in W65C02GlueTop for how it reaches arbitrary
+// banks without disturbing the window its own code is executing from).
 //
 // Precondition (enforced by the caller, not by this component): wrIndex must be 1-15 whenever
 // wrEn is high, and rdIndex must be 1-15 whenever rdData is actually being used.
@@ -34,9 +37,10 @@ class PageTable extends Component {
   // regs(0) is unused padding (window 0 is hardwired below, never sourced from here);
   // regs(1)-regs(15) back windows 1-15. Values computed as plain Scala Ints (not via the `##`
   // hardware concatenation operator) so the Verilog backend can fold them into register reset
-  // literals: {memSel, bank} = n for SRAM (bit 7 = 0), or 0x80 | n for Flash (bit 7 = 1).
+  // literals: {memSel, bank} = n for SRAM (bit 7 = 0) on windows 1-14, or 0x80 (Flash bank 0) on
+  // window 15, the sole boot page.
   val resetVals = (0 to 15).map { n =>
-    val v: Int = if (n == 0) 0 else if (n <= 7) n else 0x80 | n
+    val v: Int = if (n == 0) 0 else if (n == 15) 0x80 else n
     B(v, 8 bits)
   }
   val regs = Vec(resetVals.map(v => Reg(Bits(8 bits)) init (v)))

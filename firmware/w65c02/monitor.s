@@ -33,16 +33,16 @@
 ; convention would reach them robustly (any window can get remapped later), so "E" instead uses
 ; the glue logic's Flash bank-override register at $00F0 (see W65C02GlueTop's header comment) --
 ; deliberately scoped in hardware to window 1 ONLY (not any Flash-selected window), since this
-; monitor's own code executes from Flash too (windows 8-15); a broader override would redirect
-; the CPU's own instruction fetches the instant it's enabled. Window 1 is pointed at Flash just
-; once (saved/restored around the whole operation), and the override register -- not window 1's
-; real page-table entry -- does the actual bank-hopping for each command byte. "C"/"S" don't
-; need any of this (Flash reads never require a command sequence): they just use ordinary
-; page-table writes through scratch windows 1/2.
+; monitor's own code executes from Flash too (window 15, its boot page); a broader override
+; would redirect the CPU's own instruction fetches the instant it's enabled. Window 1 is pointed
+; at Flash just once (saved/restored around the whole operation), and the override register --
+; not window 1's real page-table entry -- does the actual bank-hopping for each command byte.
+; "C"/"S" don't need any of this (Flash reads never require a command sequence): they just use
+; ordinary page-table writes through scratch windows 1/2.
 ;
 ; A second, easy-to-miss consequence of there being one physical Flash chip: it goes busy
 ; CHIP-WIDE while erasing, not just in the sector being erased -- so once "E" triggers the erase,
-; the monitor's OWN code (Flash-resident, via windows 8-15) can no longer be fetched from until
+; the monitor's OWN code (Flash-resident, via window 15) can no longer be fetched from until
 ; it's done. The trigger write and poll loop therefore can't run from the monitor's normal
 ; Flash-resident code at all -- they run from `erase_stub`, a small fixed routine in RAM (built
 ; once at boot, the same idea as `trampoline` but with no per-call patching needed, since it

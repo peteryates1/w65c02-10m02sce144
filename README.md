@@ -53,18 +53,23 @@ table (`PageTable.scala`):
   window).
 - **Windows 1-15** are real 8-bit registers at `$00F1`-`$00FF` (window *N* ->
   `$00F0+N`), format `{memSel:1, bank:7}` (`memSel` 0 = SRAM / 1 = Flash,
-  `bank` drives the shared `PAGE[6:0]` bus). Reset default is an identity map:
-  windows 1-7 -> SRAM banks 1-7, windows 8-15 -> Flash banks 8-15 -- combined
-  with window 0's hardwired SRAM bank 0, that's bottom-32K-RAM /
-  top-32K-Flash at power-on, so the reset vector at `$FFFC/$FFFD` resolves to
-  real Flash content before software has touched the table.
+  `bank` drives the shared `PAGE[6:0]` bus). Reset default is all-SRAM
+  except one boot page: windows 1-14 -> SRAM banks 1-14, window 15 ->
+  `{Flash, bank 0}` -- combined with window 0's hardwired SRAM bank 0, that's
+  15 SRAM windows plus exactly one 4K Flash window at power-on, so the reset
+  vector at `$FFFC/$FFFD` (physically Flash bank 0's own `$0FFC/$0FFD`)
+  resolves to real Flash content before software has touched the table.
+  Firmware needing more than one page of Flash maps additional windows
+  itself once running -- every firmware program here (~1.2KB at most)
+  currently fits comfortably within that single boot page, so none of them
+  need to.
 - **`$00F0`** is the Flash bank-override register: `{enable:1, bank:7}`, same
   bit shape as a normal page-table entry. Whenever enabled *and* window 1
   specifically is both the one being addressed and already Flash-selected,
   its stored bank is substituted with this register's bank on the shared
   `PAGE` bus. Scoped to window 1 only -- not any Flash-selected window --
-  because firmware itself executes from Flash too (windows 8-15 by
-  default); a broader override would redirect the CPU's own instruction
+  because firmware itself executes from Flash too (window 15, its boot
+  page); a broader override would redirect the CPU's own instruction
   fetches the instant it's enabled (see [Flash management](#flash-management-ecs)
   below for why this exists and how it's used).
 - **`$00EE`/`$00EF`** are UART data/status -- see [UART](#uart) below.
@@ -174,27 +179,43 @@ generates `boards/10m02sce144/generated/W65C02GlueTop.v`, referenced by
 run `quartus_sh --flow compile w65c02_glue` from `boards/10m02sce144/`) to fit
 and generate a `.pof`/`.sof`.
 
-This has actually been run (Quartus Prime Lite 25.1): 0 errors, fits at 479/
-2304 LEs (21%), 236 registers, 51/101 pins (50%), all pin assignments legal
-(these are the current, post-UART, post-Flash-bank-override numbers -- an
-earlier revision of this doc cited a stale 282 LEs/145 registers figure
-measured before the UART peripheral existed, and never updated after).
+This has actually been run (Quartus Prime Lite 25.1): 0 errors, fits at 444/
+2304 LEs (19%), 236 registers, 51/101 pins (50%), all pin assignments legal
+(these are the current, post-UART, post-Flash-management, post-default-map
+numbers -- an earlier revision of this doc cited a stale 282 LEs/145
+registers figure measured before the UART peripheral existed, and never
+updated after).
 `w65c02_glue.sdc` constrains `clk50` plus `set_input_delay`/`set_output_delay`
 on every other port (board-trace-delay numbers are placeholders -- there's no
 PCB layout yet to measure real trace lengths from), so the design is now
 *fully* constrained and closes with positive slack in every corner (worst
-setup +1.406ns, worst hold +0.324ns, slow-85C). Getting there surfaced a real
-multicycle-path gap: every FPGA output here is a purely combinational
-function of `cpuA`/`cpuRwb` (no registered I/O stage), so plain single-
-clk50-period analysis was checking a 20ns budget against the `cpuA` ->
-`PageTable` register-array mux -> `cpuD` decode chain (6 logic levels,
-~16.5ns worst-case) -- and failed at -0.532ns before a `set_multicycle_path`
-(4 setup / 3 hold) was added reflecting that this path actually has the
-entire LOW phase (>= 4 clk50 periods) to settle, not one. This Quartus run
-does *not* validate the actual 80-120ns access-window budget against the
-external CPU/SRAM/Flash timing -- that's what SimMemory's AC-timing
-enforcement is for; ordinary per-clock-edge SDC constraints can't express a
-multi-tick external protocol window the way simulation can.
+setup +4.862ns slow-85C, worst hold +0.153ns fast-0C). Getting there
+surfaced two real multicycle-path gaps, both the same underlying issue from
+two different sources:
+
+- Every FPGA output here is a purely combinational function of
+  `cpuA`/`cpuRwb` (no registered I/O stage), so plain single-clk50-period
+  analysis was checking a 20ns budget against the `cpuA` -> `PageTable`
+  register-array mux -> `cpuD` decode chain (6 logic levels, ~16.5ns
+  worst-case) -- and failed at -0.532ns before a `set_multicycle_path`
+  (4 setup / 3 hold) was added reflecting that this path actually has the
+  entire LOW phase (>= 4 clk50 periods) to settle, not one.
+- That constraint only covered paths starting from CPU input ports, though
+  -- reading back a stored register's own value (e.g. a page-table entry,
+  for `P`) reaches `cpuD` through that exact same slow-settling mux tree,
+  just starting from an internal register instead. Surfaced when the
+  default-memory-map change above pushed a `PageTable` register-readback
+  path (`regs_N[7] -> cpuD[7]`, also 6 logic levels) to -0.928ns. Since
+  `cpuD`'s only driver is that same mux (confirmed from the RTL), a second
+  `set_multicycle_path` scoped `-from [get_registers *] -to cpuD[*]`
+  covers every such path precisely, without over-relaxing anything that
+  doesn't actually reach `cpuD`.
+
+This Quartus run does *not* validate the actual 80-120ns access-window
+budget against the external CPU/SRAM/Flash timing -- that's what
+SimMemory's AC-timing enforcement is for; ordinary per-clock-edge SDC
+constraints can't express a multi-tick external protocol window the way
+simulation can.
 
 `W65C02GlueTop` now implements the page-table MMU, the I/O holes (including
 the Flash bank-override register -- see [Flash management](#flash-management-ecs)
@@ -213,11 +234,13 @@ runs the SpinalSim (Verilator-backed) test suite:
 - `Phi2GenSpec` -- LOW/HIGH tick counts for both the fast and stretched paths,
   and that `isFlash` is latched at the LOW->HIGH transition rather than
   sampled continuously.
-- `W65C02GlueTopSpec` -- bus-level integration: SRAM/Flash chip-select decode,
-  a page-register write actually re-mapping a window, PHI2 stretching
-  end-to-end, and the `$00F0` Flash bank-override register -- disabled by
-  default, substitutes the bank only for window 1 when it's Flash-selected,
-  and never for any other window (Flash-selected or not) or SRAM.
+- `W65C02GlueTopSpec` -- bus-level integration: SRAM/Flash chip-select decode
+  (including that window 15 defaults to Flash bank 0 while every other
+  window, e.g. 8, defaults to SRAM), a page-register write actually
+  re-mapping a window, PHI2 stretching end-to-end, and the `$00F0` Flash
+  bank-override register -- disabled by default, substitutes the bank only
+  for window 1 when it's Flash-selected, and never for any other window
+  (Flash-selected or not) or SRAM.
 - `W65C02RunCodeSpec` -- actually runs 6502 code against the DUT. `Cpu6502`
   (`hdl/src/test/scala/glue/sim/`) is a small, deliberately partial bus-cycle
   model of the CPU (a plain Scala class, not synthesizable) driven one PHI2
@@ -348,16 +371,19 @@ the W65C02 -- not the FPGA, and not synthesized. `ca65` supports full W65C02
 mode natively, matching the real chip.
 
 - `w65c02.cfg` -- linker config for the FPGA's power-on-reset default memory
-  map (see [Memory map](#memory-map)): a plain, non-banked 32K SRAM / 32K
-  Flash machine as long as nothing rewrites the page table. True bank-switched
-  (overlay) targets, and a real cl65/C runtime (constructors, BSS/DATA
-  init), are later steps -- this is assembly-only for now. Zero page is
-  deliberately restricted to `$0000`-`$00ED`: `$00EE`/`$00EF` (UART) and
-  `$00F0`-`$00FF` (page registers) are real hardware, not general-purpose zero
-  page, so nothing should ever get linked on top of them. `RAM` starts at
-  `$0200`, leaving `$0100`-`$01FF` as the 65C02's own hardware stack page.
-  `ROM` is filled to a full 32K image (`$8000`-`$FFFF`, vectors included) so
-  the linked binary can always be loaded verbatim into Flash.
+  map (see [Memory map](#memory-map)): every firmware program here targets
+  the single Flash boot page (window 15, `$F000`-`$FFFF`) as long as nothing
+  rewrites the page table -- true bank-switched (overlay) targets, and a
+  real cl65/C runtime (constructors, BSS/DATA init), are later steps -- this
+  is assembly-only for now. Zero page is deliberately restricted to
+  `$0000`-`$00ED`: `$00EE`/`$00EF` (UART) and `$00F0`-`$00FF` (the Flash
+  bank-override register plus page registers) are real hardware, not
+  general-purpose zero page, so nothing should ever get linked on top of
+  them. `RAM` starts at `$0200`, leaving `$0100`-`$01FF` as the 65C02's own
+  hardware stack page. `ROM` is filled to a full 4K image (`$F000`-`$FFFF`,
+  vectors included) so the linked binary can always be loaded verbatim into
+  Flash bank 0, regardless of how little code it actually contains -- every
+  program here (largest is the monitor, ~1.2KB) comfortably fits.
 - `crt0.s` -- minimal startup (set the stack pointer, jump to `_start`); no
   interrupt handling yet, so NMI/IRQ/BRK all point at `RESET` rather than an
   undefined address.
@@ -484,17 +510,18 @@ Two real, non-obvious problems came up building this, both worth knowing if
 this ever needs touching again:
 
 - **Neither unlock address is reachable through any window by default**
-  (windows 1-7 -> SRAM 1-7, windows 8-15 -> Flash 8-15), and no *fixed*
-  window convention would reach them robustly either, since any window can
-  get remapped away later by other firmware. Solved with hardware: the
-  Flash bank-override register at `$00F0` (see [Memory map](#memory-map))
-  lets `E` reach both fixed banks -- and the actual erase target -- through
-  window 1 alone, without ever rewriting window 1's *real* page-table entry
-  more than once each way (saved at the start, restored at the end).
+  (only window 15 is Flash by default at all, and it's bank 0, not bank 2
+  or 5), and no *fixed* window convention would reach them robustly either,
+  since any window can get remapped away later by other firmware. Solved
+  with hardware: the Flash bank-override register at `$00F0` (see
+  [Memory map](#memory-map)) lets `E` reach both fixed banks -- and the
+  actual erase target -- through window 1 alone, without ever rewriting
+  window 1's *real* page-table entry more than once each way (saved at the
+  start, restored at the end).
 - **The override is deliberately scoped to window 1 only, not any
   Flash-selected window.** The first working version applied it to whichever
   window was currently addressed; the instant `E` enabled it, the CPU's own
-  next instruction fetch -- also Flash-selected, via window 8 where
+  next instruction fetch -- also Flash-selected, via window 15 where
   `monitor.s` itself lives -- got silently redirected into the override's
   bank too, corrupting execution. Confirmed by `W65C02FlashCommandsSpec`
   crashing into an unimplemented opcode the moment an erase actually

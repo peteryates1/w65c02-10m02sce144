@@ -6,7 +6,7 @@ import spinal.core.sim._
 
 class PageTableSpec extends AnyFunSuite {
 
-  test("reset defaults are an identity map: windows 1-7 -> SRAM, 8-15 -> Flash") {
+  test("reset defaults are all-SRAM except window 15, the sole Flash boot page") {
     SimConfig.compile(new PageTable).doSim(seed = 1) { dut =>
       dut.clockDomain.forkStimulus(10)
       dut.io.wrEn #= false
@@ -14,21 +14,19 @@ class PageTableSpec extends AnyFunSuite {
       dut.io.wrData #= 0
       dut.clockDomain.waitSampling()
 
-      for (n <- 1 to 7) {
+      for (n <- 1 to 14) {
         dut.io.pageSel #= n
         dut.io.rdIndex #= n
         dut.clockDomain.waitSampling()
         assert(dut.io.entry.toInt == n, s"window $n entry should default to {SRAM, bank $n}")
         assert(dut.io.rdData.toInt == n, s"window $n rdData should default to {SRAM, bank $n}")
       }
-      for (n <- 8 to 15) {
-        dut.io.pageSel #= n
-        dut.io.rdIndex #= n
-        dut.clockDomain.waitSampling()
-        val expected = 0x80 | n
-        assert(dut.io.entry.toInt == expected, s"window $n entry should default to {Flash, bank $n}")
-        assert(dut.io.rdData.toInt == expected, s"window $n rdData should default to {Flash, bank $n}")
-      }
+
+      dut.io.pageSel #= 15
+      dut.io.rdIndex #= 15
+      dut.clockDomain.waitSampling()
+      assert(dut.io.entry.toInt == 0x80, "window 15 entry should default to {Flash, bank 0}")
+      assert(dut.io.rdData.toInt == 0x80, "window 15 rdData should default to {Flash, bank 0}")
     }
   }
 
@@ -82,7 +80,7 @@ class PageTableSpec extends AnyFunSuite {
       dut.io.pageSel #= 9
       dut.io.rdIndex #= 9
       dut.clockDomain.waitSampling()
-      assert(dut.io.entry.toInt == (0x80 | 9), "window 9 must keep its reset default when wrEn is low")
+      assert(dut.io.entry.toInt == 9, "window 9 must keep its reset default when wrEn is low")
     }
   }
 }

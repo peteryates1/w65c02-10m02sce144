@@ -47,3 +47,14 @@ set_output_delay -clock clk50 -min $boardTraceMinNs [get_ports {cpuD[*]}]
 # different number for hold.
 set_multicycle_path -setup -from [get_ports $cpuInputs] -to [get_ports [concat $fpgaOutputs {cpuD[*]}]] 4
 set_multicycle_path -hold  -from [get_ports $cpuInputs] -to [get_ports [concat $fpgaOutputs {cpuD[*]}]] 3
+
+# cpuD's ONLY driver is ioHoleReadData (see W65C02GlueTop) -- so besides the cpuA-driven decode
+# above, reading back a stored register's own value (page-table regs for "P", the Flash
+# bank-override register, UART holding registers) goes through that exact same slow-settling mux
+# tree to reach cpuD, and deserves the identical relaxation: the value only needs to be visible
+# to the CPU sometime during the whole access window, not within one clk50 tick. Surfaced by
+# PageTable's window-register readback path (regs_N[7] -> cpuD[7], 6 logic levels again) failing
+# at -0.928ns once more windows started defaulting to the same reset pattern -- same underlying
+# gap as above, just from an internal register instead of a CPU input port this time.
+set_multicycle_path -setup -from [get_registers *] -to [get_ports {cpuD[*]}] 4
+set_multicycle_path -hold  -from [get_registers *] -to [get_ports {cpuD[*]}] 3
