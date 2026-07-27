@@ -165,6 +165,7 @@ build.sbt                      sbt root (mirrors the atari800-spinalhdl layout)
 hdl/src/main/scala/glue/boards/ SpinalHDL board tops
 hdl/src/test/scala/glue/sim/    the sim-only 6502 CPU model + memory model (see Testing)
 boards/10m02sce144/             Quartus project (device: MAX10 10M02SCE144)
+boards/10m02sce144-bootstrap/   Quartus project for BootstrapTop (see Bootstrap below)
 firmware/w65c02/                cc65 (ca65/ld65) sources that run ON the W65C02, not the FPGA
 ```
 
@@ -304,6 +305,31 @@ runs the SpinalSim (Verilator-backed) test suite:
   `$FF`, a Flash-to-SRAM copy lands the right bytes (checked via `mem.sram`
   directly), and a shadowed window both preserves its original content and
   becomes genuinely writable afterward.
+- `BootstrapTopSpec` -- exercises `BootstrapTop` (see [Bootstrap](#bootstrap-flash-provisioning)
+  below), the only DUT-level test with no `Cpu6502` at all, since `BootstrapTop`
+  itself is the bus master: the test bench watches `page`/`cpuA`/`cpuD`/
+  `flashCeN`/`weN`/`oeN` and responds the way SRAM/Flash actually would,
+  the same role `SimSystem` plays for CPU-driven cycles with the master/slave
+  roles reversed. Uses a small synthetic ROM (a deliberately varied test
+  pattern, not real 6502 code) and short `pageEraseNs`/`byteProgramNs`
+  overrides for speed, and confirms the target page ends up byte-for-byte
+  matching `[pattern, then $FF padding]`, an adjacent page is untouched, and
+  `done` (not `error`) is asserted. Two real bugs surfaced writing this test,
+  both worth knowing if it's touched again: the test's cycle-boundary
+  detector first tried inferring "a new bus cycle started" from
+  `flashCeN`/`page`/`cpuA` changing, which breaks for back-to-back writes
+  within one JEDEC sequence that legitimately repeat the same `(page, addr)`
+  or hold `flashCeN` low across several command bytes -- fixed by watching
+  `BootstrapTop`'s own internal `tickCounter === 0 && !flashCeN` (tagged
+  `simPublic` as `cycleStart`, peeked directly rather than wired out as a
+  real port -- the same idea as `W65C02GlueTop.ioHoleDrivesCpuD`). Second,
+  capturing a write's data by reading it back through the shared `cpuD` net
+  (the same tri-state-workaround pattern `W65C02GlueTestHarness` uses)
+  silently returned stale data, because deasserting the test bench's own
+  drive-enable signal doesn't force an immediate combinational re-settle of
+  that net in this cosim -- fixed by peeking `BootstrapTop`'s internal
+  `dataOut` signal directly instead, sidestepping the tri-state net
+  entirely.
 
 `SimMemory` enforces real AC timing rather than just modeling function: `read`/
 `write` take the real elapsed simulated time (ns) the chip was actually
@@ -544,8 +570,112 @@ sequence, only writes that change its content do -- so they just use
 ordinary page-table writes through scratch windows 1/2 (`C`) or window 2
 alongside whichever window is being shadowed (`S`).
 
+## Bootstrap (Flash provisioning)
+
+Everything above assumes the boot page (Flash bank 0, window 15's default --
+see [Memory map](#memory-map)) already holds a boot program. Getting the
+first image onto a real, blank Flash chip needs something else: there's no
+CPU running yet to execute `E`/`C`/`S`, and nothing to load a program into
+RAM from in the first place.
+
+`BootstrapTop` (`hdl/src/main/scala/glue/boards/BootstrapTop.scala`) is a
+**second, separate top-level FPGA image** -- its own `.sof`
+(`boards/10m02sce144-bootstrap/`), not a mode of the normal `W65C02GlueTop`
+-- whose only job is to provision that boot page. The boot image (currently
+`monitor.s`) is baked directly into this bitstream's own on-chip ROM at
+*build time*: no runtime JTAG data-transfer protocol is needed at all, just
+the ordinary "load a `.sof`" every JTAG tool already does.
+
+Intended real-hardware flow (see [Open items](#open-items) -- unverified,
+no board exists yet):
+
+1. JTAG-load `BootstrapTop`'s `.sof` as **volatile SRAM configuration**
+   (not persistent programming).
+2. It erases Flash bank 0 and programs it with the baked-in image, then
+   asserts `done` (or `error` if a byte fails its read-back verify).
+3. Reconfigure the FPGA back to the normal, already-persistently-programmed
+   `W65C02GlueTop` image and reset. The W65C02 then boots normally via
+   `$FFFC/$FFFD`, exactly as designed in [Memory map](#memory-map) -- no
+   different from any other power-on.
+
+### Why a separate image, and the `CPU_BE` wrinkle
+
+While `BootstrapTop`'s FSM drives the shared bus, the real W65C02 must not
+also be driving it. `CPU_BE` (bus enable) is exactly what real 6502-family
+parts provide for this: driving it low tri-states the CPU's own
+address/data/`RWB` outputs. So `BootstrapTop`'s `io` is genuinely different
+from `W65C02GlueTop`'s, not a mode switch on the same one -- `cpuA` is an
+FPGA-driven **output** here (`W65C02GlueTop` only ever reads it), and
+`cpuBe`/`cpuResB` are held low for the component's entire lifetime (holding
+the real CPU tri-stated and in reset throughout). Everything the bootstrap
+doesn't need (`cpuRwb`, `cpuSync`, the UART pins, etc.) is simply omitted
+from its `io` bundle -- `RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP` (see
+`bootstrap.qsf`) handles those safely.
+
+### Sequencing
+
+`BootstrapTop` drives the same JEDEC unlock+erase and unlock+program
+sequences described in [Flash management](#flash-management-ecs) above, just
+FSM-driven instead of firmware-driven, and with no page-table/override-
+register indirection needed at all (there's no CPU generating addresses to
+decode -- the FSM drives `page` directly): erase bank 0, then for every ROM
+byte that isn't already `$FF` (nothing to clear -- programming can only
+clear bits), unlock+`$A0`+data, poll for completion (comparing DQ7 against
+*that byte's own* bit 7, not just erase's "wait for 1" shortcut -- see
+`SimMemory`'s header comment for why that doesn't generalize), then a full
+byte read-back-and-compare as a cheap extra safety net, since there's no CPU
+running yet to recover from a bad write. `done`/`error` are simple status
+outputs; how they eventually wire to an LED or test point is a real-PCB
+question for later (see `bootstrap.qsf`).
+
+### Building and verifying
+
+```
+sbt "hdl/runMain glue.boards.BootstrapTopVerilog"
+```
+
+builds `firmware/w65c02/monitor.s` through `cl65` and generates
+`boards/10m02sce144-bootstrap/generated/BootstrapTop.v` from the real
+compiled 4096-byte image. `sbt hdl/test` (see
+[Testing](#testing)'s `BootstrapTopSpec` bullet) verifies the erase+program
+bus sequencing itself against `SimMemory`, the same way every other piece of
+this project has been verified -- just with `BootstrapTop` as the bus master
+instead of `Cpu6502`.
+
+This has actually been run (Quartus Prime Lite 25.1,
+`quartus_sh --flow compile bootstrap` from `boards/10m02sce144-bootstrap/`):
+0 errors, fits at 1045/2304 LEs (45%), 33 registers, 40/101 pins, closes with
+positive slack in every corner (worst setup +3.196ns slow-85C, worst hold
++0.153ns fast-0C). `bootstrap.sdc` is simpler than `w65c02_glue.sdc` -- no
+multi-window decode chain, so no `cpuA`-input-driven multicycle exception is
+needed -- but making the boot image an on-chip ROM surfaced its own,
+analogous timing gap: `checkByte`'s decision depends on a 4096-entry
+*asynchronous* ROM read (`romMem.readAsync(byteIndex)`, a genuinely deep
+combinational mux), and `programData` drives that same read's result
+straight through to `cpuD` during a write. Both failed real Quartus timing
+analysis under the default single-clk50-period assumption (-0.811ns, then
+-0.108ns after a first fix) before being resolved the same two ways the main
+design's own gaps were: giving `checkByte` real settling time (waiting a
+full `busCycleTicks`, mirroring how bus-cycle states already treat the
+Flash chip itself) fixed the state-register path outright, and a
+`set_multicycle_path` scoped to `byteIndex -> cpuD[*]` (6 setup / 5 hold)
+covers the `programData` write path, since `dataOut` is genuinely held
+stable for that whole 6-tick bus cycle, not one.
+
+As with the main design, this Quartus run validates only the FPGA's own
+internal timing -- the real ~70-120ns JEDEC bus-cycle hold times are
+protocol-level and validated instead by `SimMemory`'s AC-timing enforcement
+in `BootstrapTopSpec`.
+
 ## Open items
 
+- **The bootstrap flow itself (see [Bootstrap](#bootstrap-flash-provisioning))
+  is unverified beyond simulation and a Quartus fit/timing run** -- no board
+  exists yet, so JTAG-loading `BootstrapTop`'s `.sof` as volatile SRAM
+  configuration, letting it run against a real SST39VF040, and reconfiguring
+  back to the normal image have never actually happened. Only the erase+
+  program bus-sequencing logic itself has been verified, in simulation
+  (`BootstrapTopSpec`), the same as everything else in this list.
 - **Tick-count timing budget accounts for the CPU/SRAM/Flash datasheets and
   now has a real (if placeholder) number for FPGA-internal decode delay** --
   Quartus reports the worst combinational path (`cpuA` -> `PageTable` ->
