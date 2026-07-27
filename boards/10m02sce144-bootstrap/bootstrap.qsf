@@ -1,0 +1,80 @@
+# Quartus project: BootstrapTop -- the Flash-provisioning bitstream, NOT the normal glue-logic
+# image (see w65c02_glue.qsf in ../10m02sce144/ for that one). Own .sof: JTAG-load this as
+# volatile SRAM configuration to erase+program Flash bank 0 with the boot image baked into this
+# bitstream's own on-chip BRAM at build time, then reconfigure the FPGA back to the normal
+# w65c02_glue image and reset -- see README's Bootstrap section.
+#
+# Same physical board as w65c02_glue.qsf (same netlist, same device) -- only the pins BootstrapTop
+# actually uses are assigned here, reusing the exact same physical pin numbers for each signal.
+# Everything else (cpuRwb, cpuSync, cpuPhi2, cpuRdy, the UART pins, etc.) isn't part of this
+# component's io at all -- RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP below handles those safely (in
+# particular, it holds the real W65C02's other inputs at a safe level while cpuBe/cpuResB keep it
+# tri-stated/held in reset for this bitstream's entire lifetime).
+set_global_assignment -name DEVICE 10M02SCE144C8G
+set_global_assignment -name FAMILY "MAX 10"
+set_global_assignment -name TOP_LEVEL_ENTITY BootstrapTop
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 25.1
+set_global_assignment -name VERILOG_FILE generated/BootstrapTop.v
+set_global_assignment -name SDC_FILE bootstrap.sdc
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVCMOS"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED WITH WEAK PULL-UP"
+
+# ---- 50MHz reference clock (same pin as w65c02_glue.qsf) ----
+set_location_assignment PIN_25 -to clk50
+
+# ---- 65C02 bus (U1) -- cpuA is an FPGA-driven OUTPUT here (see BootstrapTop's header comment),
+# unlike w65c02_glue.qsf where it's an input -- same physical pins either way. ----
+set_location_assignment PIN_68 -to cpuA[0]
+set_location_assignment PIN_67 -to cpuA[1]
+set_location_assignment PIN_65 -to cpuA[2]
+set_location_assignment PIN_63 -to cpuA[3]
+set_location_assignment PIN_62 -to cpuA[4]
+set_location_assignment PIN_61 -to cpuA[5]
+set_location_assignment PIN_60 -to cpuA[6]
+set_location_assignment PIN_59 -to cpuA[7]
+set_location_assignment PIN_55 -to cpuA[8]
+set_location_assignment PIN_54 -to cpuA[9]
+set_location_assignment PIN_53 -to cpuA[10]
+set_location_assignment PIN_52 -to cpuA[11]
+set_location_assignment PIN_51 -to cpuA[12]
+set_location_assignment PIN_50 -to cpuA[13]
+set_location_assignment PIN_49 -to cpuA[14]
+set_location_assignment PIN_48 -to cpuA[15]
+
+# ---- 65C02 data bus (CPU_D0-7), shared with SRAM/Flash ----
+set_location_assignment PIN_85 -to cpuD[0]
+set_location_assignment PIN_86 -to cpuD[1]
+set_location_assignment PIN_87 -to cpuD[2]
+set_location_assignment PIN_88 -to cpuD[3]
+set_location_assignment PIN_89 -to cpuD[4]
+set_location_assignment PIN_90 -to cpuD[5]
+set_location_assignment PIN_91 -to cpuD[6]
+set_location_assignment PIN_92 -to cpuD[7]
+
+# ---- 65C02 control lines this component drives (held low the whole time -- see header) ----
+set_location_assignment PIN_81 -to cpuBe
+set_location_assignment PIN_78 -to cpuResB
+
+# ---- SRAM (U3) / Flash (U4) control ----
+set_location_assignment PIN_46 -to sramCeN
+set_location_assignment PIN_105 -to flashCeN
+set_location_assignment PIN_47 -to weN
+set_location_assignment PIN_98 -to oeN
+
+# ---- PAGE0-6 bank register -> SRAM/Flash A12-18 ----
+set_location_assignment PIN_103 -to page[0]
+set_location_assignment PIN_101 -to page[1]
+set_location_assignment PIN_100 -to page[2]
+set_location_assignment PIN_99 -to page[3]
+set_location_assignment PIN_97 -to page[4]
+set_location_assignment PIN_95 -to page[5]
+set_location_assignment PIN_94 -to page[6]
+
+# ---- status ----
+# done/error aren't wired to a specific LED or test point yet -- no PCB layout exists to pin them
+# to (see README's Open items) -- left unassigned so Quartus places them on any free pin; probing
+# them today would mean wiring a scope/LED to whatever pin the fitter picks (see output_files
+# reports after compiling).
+
+set_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"
