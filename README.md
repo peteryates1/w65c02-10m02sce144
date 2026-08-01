@@ -7,8 +7,16 @@ chip-selects for a banked SRAM and Flash, and (eventually) the CPU clock and
 reset.
 
 Everything here is derived from
-[`Netlist_w65c02-10m02sce144_2026-07-25.enet`](Netlist_w65c02-10m02sce144_2026-07-25.enet),
-which is itself a **work in progress** -- see [Open items](#open-items) below.
+[`Netlist_w65c02-10m02sce144.enet`](Netlist_w65c02-10m02sce144.enet), which is
+itself a **work in progress** -- see [Open items](#open-items) below. Revisions
+of the netlist are tracked by git rather than by a date in the filename, so the
+history of what changed is `git log` on that file.
+
+The 10M02SCE144 is *not* pin-compatible with the larger MAX10 parts, so there
+is a second netlist,
+[`Netlist_w65c02-10m04sce144.enet`](Netlist_w65c02-10m04sce144.enet), for a
+10M04SCE144 (EQFP-144) board -- identical in every component except U2, and
+pin-compatible up to the 10M25. See [Boards](#boards) below.
 
 ## Hardware (from the netlist)
 
@@ -19,8 +27,11 @@ which is itself a **work in progress** -- see [Open items](#open-items) below.
 | U3  | CY7C1049GN30-10ZSXIT | 512K x8 SRAM |
 | U4  | SST39VF040704ITU | 512K x8 parallel Flash |
 | U5  | CH340E | USB-UART bridge |
-| J5  | JST BM06B-SRSS | JTAG header (TCK/TDI/TDO/TMS, pulled up via R3-R6) |
+| X1  | ECS-2333-500-BN-TR | 50MHz oscillator -> `CLK_50MHz` (output enable tied to 3V3) |
+| J1  | U-F-M5SS-W-5 | USB micro-B, into the CH340E |
+| CN1 | JST SM05B-SRSS | JTAG header (GND + TCK/TDI/TDO/TMS, pulled up via R3-R6) |
 | H1-H4 | 16-pin 2.54mm headers | Unused FPGA IO broken out for prototyping |
+| H5-H6 | 17-pin 2.54mm headers | The shared memory bus broken out (`CPU_A/D`, `PAGE`, `WE#`/`OE#`/`SRAM_CE#`/`FLASH_CE#`) |
 
 ### Bus topology
 
@@ -138,8 +149,9 @@ session the same way -- see [Monitor](#monitor-v1) below.
 
 ### Clock / PHI2 generation
 
-A 50MHz reference clock lands on **pin 25** (`CLK0n`, single-ended -- `CLK0p`
-is unused). `CPU_PHI2` is generated from it in `Phi2Gen.scala` by counting
+A 50MHz reference clock (X1) lands on **pin 25** of the 10M02SCE144 (`CLK0n`,
+single-ended -- `CLK0p` is unused); on the 10M04SCE144 board the same `CLK0n`
+leg is pin 26. `CPU_PHI2` is generated from it in `Phi2Gen.scala` by counting
 reference-clock ticks in a two-phase cycle:
 
 - **LOW** (fixed) -- gives the CPU time to present the new address after the

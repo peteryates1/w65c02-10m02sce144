@@ -43,7 +43,7 @@
                 "3": {
                     "name": "IO",
                     "number": "3",
-                    "net": "RTS#",
+                    "net": "CTS#",
                     "props": {
                         "Pin Number": "3"
                     }
@@ -51,7 +51,7 @@
                 "4": {
                     "name": "IO",
                     "number": "4",
-                    "net": "CTS#",
+                    "net": "RTS#",
                     "props": {
                         "Pin Number": "4"
                     }
@@ -219,7 +219,7 @@
                 "25": {
                     "name": "IO/CLK0n",
                     "number": "25",
-                    "net": "IO_25",
+                    "net": "CLK_50MHz",
                     "props": {
                         "Pin Number": "25"
                     }
@@ -2243,97 +2243,6 @@
                 }
             }
         },
-        "gge1ed335f3fbc51ece": {
-            "props": {
-                "Add into BOM": "yes",
-                "Convert to PCB": "yes",
-                "Name": "BM06B-SRSS-TBT(LF)(SN)",
-                "Designator": "J5",
-                "Symbol": "648886c55f812345",
-                "Device": "03d6698563810afb",
-                "Footprint": "311153adeda43a73",
-                "Supplier": "LCSC",
-                "Supplier Part": "C495540",
-                "Manufacturer": "JST",
-                "Manufacturer Part": "BM06B-SRSS-TBT(LF)(SN)",
-                "JLCPCB Part Class": "Extended Part",
-                "Unique ID": "gge1ed335f3fbc51ece",
-                "Description": "",
-                "Origin 3D Model Title": "CONN-SMD_BM06B-SRSS-TBT-LF-SN",
-                "3D Model Transform": "314.96,141.732,0,0,0,0,-0.003,-1.493,0",
-                "Group ID": "",
-                "Channel ID": "$1I22",
-                "Reuse Block": "",
-                "DeviceName": "BM06B-SRSS-TBT(LF)(SN)",
-                "FootprintName": "CONN-SMD_BM06B-SRSS-TBT-LF-SN"
-            },
-            "pinInfoMap": {
-                "1": {
-                    "name": "1",
-                    "number": "1",
-                    "net": "3V3",
-                    "props": {
-                        "Pin Number": "1"
-                    }
-                },
-                "2": {
-                    "name": "2",
-                    "number": "2",
-                    "net": "TDO",
-                    "props": {
-                        "Pin Number": "2"
-                    }
-                },
-                "3": {
-                    "name": "3",
-                    "number": "3",
-                    "net": "TDI",
-                    "props": {
-                        "Pin Number": "3"
-                    }
-                },
-                "4": {
-                    "name": "4",
-                    "number": "4",
-                    "net": "TCK",
-                    "props": {
-                        "Pin Number": "4"
-                    }
-                },
-                "5": {
-                    "name": "5",
-                    "number": "5",
-                    "net": "TMS",
-                    "props": {
-                        "Pin Number": "5"
-                    }
-                },
-                "6": {
-                    "name": "6",
-                    "number": "6",
-                    "net": "GND",
-                    "props": {
-                        "Pin Number": "6"
-                    }
-                },
-                "7": {
-                    "name": "7",
-                    "number": "7",
-                    "net": "",
-                    "props": {
-                        "Pin Number": "7"
-                    }
-                },
-                "8": {
-                    "name": "8",
-                    "number": "8",
-                    "net": "",
-                    "props": {
-                        "Pin Number": "8"
-                    }
-                }
-            }
-        },
         "gge59b8b943a6dc5f9f": {
             "props": {
                 "Add into BOM": "yes",
@@ -2491,7 +2400,7 @@
                 "Add into BOM": "yes",
                 "Convert to PCB": "yes",
                 "Symbol": "d81845be8b976a00",
-                "Designator": "USB1",
+                "Designator": "J1",
                 "Footprint": "e6e701ba5db1119b",
                 "Supplier": "LCSC",
                 "Manufacturer": "韩国韩荣",
@@ -2907,7 +2816,7 @@
                 "1": {
                     "name": "1",
                     "number": "1",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "1"
                     }
@@ -2915,7 +2824,7 @@
                 "2": {
                     "name": "2",
                     "number": "2",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "2"
                     }
@@ -3019,7 +2928,7 @@
                 "15": {
                     "name": "15",
                     "number": "15",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "15"
                     }
@@ -3027,7 +2936,7 @@
                 "16": {
                     "name": "16",
                     "number": "16",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "16"
                     }
@@ -3059,7 +2968,7 @@
                 "1": {
                     "name": "1",
                     "number": "1",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "1"
                     }
@@ -3067,7 +2976,7 @@
                 "2": {
                     "name": "2",
                     "number": "2",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "2"
                     }
@@ -3075,7 +2984,7 @@
                 "3": {
                     "name": "3",
                     "number": "3",
-                    "net": "IO_25",
+                    "net": "",
                     "props": {
                         "Pin Number": "3"
                     }
@@ -3171,7 +3080,7 @@
                 "15": {
                     "name": "15",
                     "number": "15",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "15"
                     }
@@ -3179,7 +3088,7 @@
                 "16": {
                     "name": "16",
                     "number": "16",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "16"
                     }
@@ -3211,7 +3120,7 @@
                 "1": {
                     "name": "1",
                     "number": "1",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "1"
                     }
@@ -3219,7 +3128,7 @@
                 "2": {
                     "name": "2",
                     "number": "2",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "2"
                     }
@@ -3227,7 +3136,7 @@
                 "3": {
                     "name": "3",
                     "number": "3",
-                    "net": "",
+                    "net": "IO_139",
                     "props": {
                         "Pin Number": "3"
                     }
@@ -3235,7 +3144,7 @@
                 "4": {
                     "name": "4",
                     "number": "4",
-                    "net": "IO_139",
+                    "net": "IO_138",
                     "props": {
                         "Pin Number": "4"
                     }
@@ -3243,7 +3152,7 @@
                 "5": {
                     "name": "5",
                     "number": "5",
-                    "net": "IO_138",
+                    "net": "IO_137",
                     "props": {
                         "Pin Number": "5"
                     }
@@ -3251,7 +3160,7 @@
                 "6": {
                     "name": "6",
                     "number": "6",
-                    "net": "IO_137",
+                    "net": "IO_135",
                     "props": {
                         "Pin Number": "6"
                     }
@@ -3259,7 +3168,7 @@
                 "7": {
                     "name": "7",
                     "number": "7",
-                    "net": "IO_135",
+                    "net": "IO_134",
                     "props": {
                         "Pin Number": "7"
                     }
@@ -3267,7 +3176,7 @@
                 "8": {
                     "name": "8",
                     "number": "8",
-                    "net": "IO_134",
+                    "net": "IO_131",
                     "props": {
                         "Pin Number": "8"
                     }
@@ -3275,7 +3184,7 @@
                 "9": {
                     "name": "9",
                     "number": "9",
-                    "net": "IO_131",
+                    "net": "IO_130",
                     "props": {
                         "Pin Number": "9"
                     }
@@ -3283,7 +3192,7 @@
                 "10": {
                     "name": "10",
                     "number": "10",
-                    "net": "IO_130",
+                    "net": "IO_129",
                     "props": {
                         "Pin Number": "10"
                     }
@@ -3291,7 +3200,7 @@
                 "11": {
                     "name": "11",
                     "number": "11",
-                    "net": "IO_129",
+                    "net": "IO_128",
                     "props": {
                         "Pin Number": "11"
                     }
@@ -3299,7 +3208,7 @@
                 "12": {
                     "name": "12",
                     "number": "12",
-                    "net": "IO_128",
+                    "net": "IO_127",
                     "props": {
                         "Pin Number": "12"
                     }
@@ -3307,7 +3216,7 @@
                 "13": {
                     "name": "13",
                     "number": "13",
-                    "net": "IO_127",
+                    "net": "IO_126",
                     "props": {
                         "Pin Number": "13"
                     }
@@ -3315,7 +3224,7 @@
                 "14": {
                     "name": "14",
                     "number": "14",
-                    "net": "IO_126",
+                    "net": "",
                     "props": {
                         "Pin Number": "14"
                     }
@@ -3323,7 +3232,7 @@
                 "15": {
                     "name": "15",
                     "number": "15",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "15"
                     }
@@ -3331,7 +3240,7 @@
                 "16": {
                     "name": "16",
                     "number": "16",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "16"
                     }
@@ -3363,7 +3272,7 @@
                 "1": {
                     "name": "1",
                     "number": "1",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "1"
                     }
@@ -3371,7 +3280,7 @@
                 "2": {
                     "name": "2",
                     "number": "2",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "2"
                     }
@@ -3475,7 +3384,7 @@
                 "15": {
                     "name": "15",
                     "number": "15",
-                    "net": "",
+                    "net": "GND",
                     "props": {
                         "Pin Number": "15"
                     }
@@ -3483,9 +3392,1976 @@
                 "16": {
                     "name": "16",
                     "number": "16",
-                    "net": "",
+                    "net": "3V3",
                     "props": {
                         "Pin Number": "16"
+                    }
+                }
+            }
+        },
+        "gge15": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Symbol": "ad828caf36773c13",
+                "Designator": "X1",
+                "Footprint": "9c1830b87ed8056d",
+                "Supplier": "LCSC",
+                "Supplier Part": "C2451249",
+                "Manufacturer": "ECS",
+                "Manufacturer Part": "ECS-2333-500-BN-TR",
+                "link": "https://atta.szlcsc.com/upload/public/pdf/source/20210416/2C164302A7F7D820F853E8B49668AE21.pdf",
+                "JLCPCB Part Class": "Extended Part",
+                "Frequency": "50MHz",
+                "Device": "92d7b2b7db19d2b7",
+                "Unique ID": "gge15",
+                "Name": "={Value}",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I56",
+                "LCSC Part Name": "50MHz HCMOS 3.3V",
+                "Supplier Footprint": "SMD3225-4P",
+                "Datasheet": "https://item.szlcsc.com/datasheet/ECS-2333-500-BN-TR/2543103.html",
+                "3D Model": "3d8e5f33629249f9a4089449c02742d4|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "OSC-SMD_4P-L3.2-W2.5-H1.0",
+                "3D Model Transform": "125.984,98.425,0,0,0,0,0,0,0",
+                "Value": "50MHz",
+                "Output Type": "HCMOS",
+                "Voltage - Supply": "3.3V",
+                "Current - Supply": "19mA",
+                "Operating Temperature": "-40℃~+85℃",
+                "Description": "Frequency:50MHz Output Type:HCMOS Voltage - Supply:3.3V Voltage - Supply:3.3V Current - Supply:19mA Operating Temperature:-40℃~+85℃ Operating Temperature:-40℃~+85℃ ",
+                "DeviceName": "ECS-2333-500-BN-TR",
+                "FootprintName": "OSC-SMD_4P-L3.2-W2.5-BL"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "Tri-State",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "Ground",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "Output",
+                    "number": "3",
+                    "net": "CLK_50MHz",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "VDD",
+                    "number": "4",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                }
+            }
+        },
+        "gge16": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C3",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge16",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I62",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge17": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C4",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge17",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I63",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge18": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C5",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge18",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I64",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge19": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C6",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge19",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I65",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge20": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C7",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge20",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I66",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge21": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C8",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge21",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I67",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge22": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C9",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge22",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I68",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge23": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C10",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge23",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I69",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge24": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C11",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge24",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I70",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge25": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C12",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge25",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I71",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge26": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C13",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge26",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I72",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge27": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C14",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge27",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I73",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge28": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C15",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge28",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I74",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge29": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C16",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge29",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I75",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge30": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C17",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge30",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I76",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge31": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C18",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge31",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I77",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge32": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C19",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge32",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I78",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge33": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C20",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge33",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I79",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge34": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C21",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge34",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I80",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge35": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C22",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge35",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I81",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge36": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C23",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge36",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I82",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge37": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C24",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge37",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I83",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge38": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C25",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge38",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I84",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge39": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C26",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge39",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I85",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge40": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C27",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge40",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I86",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge41": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C28",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge41",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I87",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge42": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C29",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge42",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I88",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge43": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C30",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge43",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I89",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge44": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C31",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge44",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I90",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge45": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C32",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge45",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I94",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge46": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C33",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge46",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I95",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge47": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C34",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge47",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I96",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge48": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C35",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge48",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I97",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge49": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C36",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge49",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I98",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge50": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "C37",
+                "Symbol": "b0c04d4ba4e040f3",
+                "Device": "653fdce209f4b638",
+                "Unique ID": "gge50",
+                "Supplier Part": "C1525",
+                "Supplier Footprint": "0402",
+                "Footprint": "915f0ea0f0f55b4e",
+                "3D Model": "b7d13df3e9464d7a99d0651d1a5b4d57|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "C0402_L1.0-W0.5-H0.5",
+                "3D Model Transform": "39.37,19.685,0,0,0,0,0,0,0",
+                "Value": "100nF",
+                "Name": "={Value}",
+                "Description": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I99",
+                "DeviceName": "CAP_0402",
+                "FootprintName": "C0402"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge54": {
+            "props": {
+                "Unique ID": "gge54",
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Symbol": "0f144d8f4c0a6e6b",
+                "Designator": "CN1",
+                "Device": "d3fc46f5316f6dc3",
+                "LCSC Part Name": "1x5P 间距:1mm 卧贴 系列:SH",
+                "Supplier Part": "C136657",
+                "Manufacturer": "JST",
+                "Manufacturer Part": "SM05B-SRSS-TB(LF)(SN)",
+                "Supplier Footprint": "SMD,P=1mm,卧贴",
+                "JLCPCB Part Class": "Extended Part",
+                "Datasheet": "https://item.szlcsc.com/datasheet/SM05B-SRSS-TB(LF)(SN)/147973.html",
+                "Supplier": "LCSC",
+                "Footprint": "132958b6cd09eca6",
+                "3D Model": "14c0e625d96b482a82c745fd59e822b0|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "CONN-SMD_SR1.00-WS-5P",
+                "3D Model Transform": "275.59,194.8815,0,0,0,0,0,-8.858,0",
+                "Pins Structure": "1x5P",
+                "Pitch": "1mm",
+                "Mounting Type": "Surface Mount, Right Angle",
+                "Reference Series": "SH",
+                "Number of Pins": "5P",
+                "Number of Rows": "1",
+                "Number of PINs Per Row": "5",
+                "Row Spacing": "-",
+                "Current Rating": "1A",
+                "Contact Material": "Copper Alloy",
+                "Contact Plating": "Tin",
+                "Operating Temperature": "-25℃~+85℃",
+                "Voltage Rating": "50V",
+                "Plastic Material": "PA",
+                "Flame Retardant Rating": "UL94V-0",
+                "Supplementary Features": "Auxiliary Solder Pin",
+                "Color": "White",
+                "Z-Height of the Board": "2.9mm",
+                "X-Length of Bottom Edge on Board (Spacing Line)": "7mm",
+                "Y-Width of Bottom Edge on Board": "4.32mm",
+                "Name": "={Manufacturer Part}",
+                "Description": "Pins Structure:1x5P Pitch:1mm Mounting Type:Surface Mount, Right Angle Reference Series:SH Number of Pins:5P Number of Rows:1 Number of PINs Per Row:5 Row Spacing:- Current Rating:1A Contact Material:Copper Alloy Contact Plating:Tin Operating Temperature:",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I113",
+                "DeviceName": "SM05B-SRSS-TB(LF)(SN)",
+                "FootprintName": "CONN-SMD_SM05B-SRSS-TB-LF-SN"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "TDO",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "TDI",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "TCK",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "5",
+                    "number": "5",
+                    "net": "TMS",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "6",
+                    "number": "6",
+                    "net": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "7",
+                    "number": "7",
+                    "net": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                }
+            }
+        },
+        "gge55": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "H5",
+                "Symbol": "fdf4b8eb6ca2d4a2",
+                "Device": "97c4a515119036ef",
+                "Supplier Footprint": "Through",
+                "Footprint": "bc79108ab6fe19b2",
+                "3D Model": "10f150a0108e4fd09c520c8260571736|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-TH_17P-P2.54-M-LI-1X17P",
+                "3D Model Transform": "1699.9966,98.425,0,0,0,0,0,0,-118.11",
+                "Description": "",
+                "Unique ID": "gge55",
+                "Name": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I116",
+                "DeviceName": "HDR-M_2.54_1x17P",
+                "FootprintName": "HDR-TH_17P-P2.54-V-M"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "3V3",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "WE#",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "CPU_A8",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "5",
+                    "number": "5",
+                    "net": "CPU_A6",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "6",
+                    "number": "6",
+                    "net": "CPU_A4",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "7",
+                    "number": "7",
+                    "net": "CPU_A3",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "8",
+                    "number": "8",
+                    "net": "CPU_A1",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "9",
+                    "number": "9",
+                    "net": "PAGE5",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "10",
+                    "number": "10",
+                    "net": "CPU_D0",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "11",
+                    "number": "11",
+                    "net": "CPU_D2",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "12",
+                    "number": "12",
+                    "net": "CPU_A10",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "13",
+                    "number": "13",
+                    "net": "PAGE1",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "14",
+                    "number": "14",
+                    "net": "CPU_D5",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "15",
+                    "number": "15",
+                    "net": "CPU_D7",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "16",
+                    "number": "16",
+                    "net": "OE#",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "17",
+                    "number": "17",
+                    "net": "PAGE0",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                }
+            }
+        },
+        "gge56": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Designator": "H6",
+                "Symbol": "fdf4b8eb6ca2d4a2",
+                "Device": "97c4a515119036ef",
+                "Supplier Footprint": "Through",
+                "Footprint": "bc79108ab6fe19b2",
+                "3D Model": "10f150a0108e4fd09c520c8260571736|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-TH_17P-P2.54-M-LI-1X17P",
+                "3D Model Transform": "1699.9966,98.425,0,0,0,0,0,0,-118.11",
+                "Description": "",
+                "Unique ID": "gge56",
+                "Name": "",
+                "Reuse Block": "",
+                "Group ID": "",
+                "Channel ID": "$1I117",
+                "DeviceName": "HDR-M_2.54_1x17P",
+                "FootprintName": "HDR-TH_17P-P2.54-V-M"
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "SRAM_CE#",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "CPU_A9",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "CPU_A7",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "5",
+                    "number": "5",
+                    "net": "CPU_A5",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "6",
+                    "number": "6",
+                    "net": "CPU_A11",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "7",
+                    "number": "7",
+                    "net": "CPU_A2",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "8",
+                    "number": "8",
+                    "net": "CPU_A0",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "9",
+                    "number": "9",
+                    "net": "PAGE6",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "10",
+                    "number": "10",
+                    "net": "CPU_D1",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "11",
+                    "number": "11",
+                    "net": "CPU_D3",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "12",
+                    "number": "12",
+                    "net": "PAGE2",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "13",
+                    "number": "13",
+                    "net": "CPU_D4",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "14",
+                    "number": "14",
+                    "net": "CPU_D6",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "15",
+                    "number": "15",
+                    "net": "PAGE4",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "16",
+                    "number": "16",
+                    "net": "PAGE3",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "17",
+                    "number": "17",
+                    "net": "FLASH_CE#",
+                    "props": {
+                        "Pin Number": "17"
                     }
                 }
             }
@@ -3969,8 +5845,8 @@
                     "TrackPhysics": ""
                 }
             },
-            "IO_25": {
-                "net": "IO_25",
+            "CLK_50MHz": {
+                "net": "CLK_50MHz",
                 "ruleMap": {
                     "TrackPhysics": ""
                 }
