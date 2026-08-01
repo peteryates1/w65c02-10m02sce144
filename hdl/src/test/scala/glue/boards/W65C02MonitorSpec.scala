@@ -102,6 +102,19 @@ class W65C02MonitorSpec extends AnyFunSuite {
       expect("D 1010 60\r\n\r\n> ")
       send("G 1010\r")
       expect("G 1010\r\nrunning...\r\n\r\n> ")
+
+      // D into window 15 is refused rather than silently dropped: the window is read-only in
+      // hardware, so the store would never land and a following M would show the old value.
+      send("D F100 EA\r")
+      expect("D F100 EA\r\n?\r\n\r\n> ")
+
+      // The check is per byte, not just on the start address -- this one starts in writable
+      // SRAM and walks into the protected window, so the first two bytes land and the third
+      // is refused.
+      send("D EFFE 11 22 33\r")
+      expect("D EFFE 11 22 33\r\n?\r\n\r\n> ")
+      send("M EFFE\r")
+      expect("M EFFE\r\nEFFE: 11 22 ")
     }
   }
 }
