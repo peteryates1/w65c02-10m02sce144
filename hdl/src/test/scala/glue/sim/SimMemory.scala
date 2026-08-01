@@ -32,8 +32,7 @@ package glue.sim
 // Real Flash isn't simply memory-mapped-writable: erasing and programming both require unlock
 // command sequences written to the chip's own physical addresses $5555/$2AAA (not CPU addresses
 // -- see W65C02GlueTop's Flash bank-override register, which is what lets firmware reach those
-// physical addresses despite the page-table windowing; BootstrapTop, which drives the bus
-// directly with no CPU/page-table involved at all, doesn't need that indirection). This project
+// physical addresses despite the page-table windowing). This project
 // calls the erasable unit a "page" throughout (matching the existing page-table/bank/window
 // vocabulary) even though the datasheet calls it a "sector" -- same 4KB unit, terminology only.
 //
@@ -95,8 +94,12 @@ object SimMemory {
 // available datasheet figures) -- tests that need to actually observe completion without paying
 // that in simulated PHI2 cycles construct their own SimMemory with a short override; see
 // SimMemorySpec (verifies the state machine/timing arithmetic directly, fast, against the real
-// defaults) vs. W65C02FlashCommandsSpec/BootstrapTopSpec (verify the real bus mechanics, using a
-// short override purely for automated-suite speed).
+// defaults) vs. W65C02FlashCommandsSpec (verifies the real bus mechanics, using a short override
+// purely for automated-suite speed).
+//
+// Byte-program support currently has no DUT-level exercise -- it was added for the now-deleted
+// BootstrapTop, and no monitor command programs Flash bytes yet. It's kept because that command
+// is the natural replacement for BootstrapTop, and SimMemorySpec covers the model itself.
 class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.0) {
   import SimMemory._
 
