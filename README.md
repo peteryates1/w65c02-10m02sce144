@@ -722,6 +722,26 @@ in `BootstrapTopSpec`.
   back to the normal image have never actually happened. Only the erase+
   program bus-sequencing logic itself has been verified, in simulation
   (`BootstrapTopSpec`), the same as everything else in this list.
+- **Booting from an on-chip BRAM ROM instead was tried and ruled out** --
+  it would have deleted `BootstrapTop` outright (the reset vector would come
+  from the bitstream, so no Flash provisioning step would exist at all), made
+  the board unbrickable, and stopped the monitor executing from Flash while
+  programming Flash. It doesn't work on the parts this board uses: **MAX 10
+  "Compact" (SC) devices have no support for on-chip memory initialization.**
+  Quartus declines to infer the memory at all (*"RAM logic is uninferred
+  because MIF is not supported for the selected family"*, Info 276013) and
+  spends logic on it instead; forcing inference with
+  `INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"` just moves the failure
+  to a hard Fitter error (12629 on the 10M02SCE144, 16021 on the 10M04SCE144).
+  The non-Compact `10M04SAE144` in the same EQFP-144 package does support it
+  (verified: 457 LEs, ROM in M9K), but SC parts are substantially cheaper.
+  Left in logic the ROM costs ~971 LEs for the current 1,183-byte monitor --
+  61% of the 10M02, 35% of the 10M04 -- and shrinking the *window* saves
+  nothing, since Quartus already optimises the `$FF` fill away (2K and 4K
+  measured byte-identical). Only shrinking real code helps: 512 bytes costs
+  ~431 LEs, 256 bytes ~226. So a small serial loader in ROM remains viable
+  even on SC parts if the Flash-boot path ever needs replacing; the full
+  monitor does not. Reverted in `8deb5fe`, which has the full measurements.
 - **Tick-count timing budget accounts for the CPU/SRAM/Flash datasheets and
   now has a real (if placeholder) number for FPGA-internal decode delay** --
   Quartus reports the worst combinational path (`cpuA` -> `PageTable` ->
