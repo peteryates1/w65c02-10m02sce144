@@ -2,8 +2,7 @@
 ; Boots to a banner, then repeatedly prompts "> " and accepts one of:
 ;
 ;   M aaaa          examine 16 bytes starting at aaaa
-;   D aaaa bb [bb...]  deposit one or more bytes starting at aaaa ($F000-$FFFF is rejected --
-;                   window 15 is read-only in hardware; see cmd_deposit)
+;   D aaaa bb [bb...]  deposit one or more bytes starting at aaaa
 ;   G aaaa          call (JSR) aaaa; control returns here if/when it RTSs
 ;   P               list all 15 page-table entries (windows 1-15)
 ;   P n             show window n's current page-table entry
@@ -33,23 +32,19 @@
 ; for the full sequence). Neither bank is mapped into any window by default, and no fixed window
 ; convention would reach them robustly (any window can get remapped later), so "E" instead uses
 ; the glue logic's Flash bank-override register at $00F0 (see W65C02GlueTop's header comment) --
-; deliberately scoped in hardware to window 1 ONLY (not any Flash-selected window), because a
-; broader override would redirect the CPU's own instruction fetches the instant it's enabled,
-; through whichever Flash window it happened to be executing from. This monitor normally runs
-; from the BRAM boot ROM rather than from Flash, so that trap isn't reachable by default any
-; more, but the scoping still matters for firmware that has switched window 15 over to Flash
-; ($00ED bit 0) and is executing from there. Window 1 is pointed at Flash just once
-; (saved/restored around the whole operation), and the override register -- not window 1's real
-; page-table entry -- does the actual bank-hopping for each command byte.
+; deliberately scoped in hardware to window 1 ONLY (not any Flash-selected window), since this
+; monitor's own code executes from Flash too (window 15, its boot page); a broader override
+; would redirect the CPU's own instruction fetches the instant it's enabled. Window 1 is pointed
+; at Flash just once (saved/restored around the whole operation), and the override register --
+; not window 1's real page-table entry -- does the actual bank-hopping for each command byte.
 ; "C"/"S" don't need any of this (Flash reads never require a command sequence): they just use
 ; ordinary page-table writes through scratch windows 1/2.
 ;
 ; A second, easy-to-miss consequence of there being one physical Flash chip: it goes busy
-; CHIP-WIDE while erasing, not just in the sector being erased -- so any Flash-resident code can
-; no longer be fetched from once "E" triggers the erase. That is no longer true of this monitor
-; itself (it runs from the BRAM boot ROM), but `erase_stub` below still runs the trigger write
-; and poll loop from RAM, because it must keep working for firmware that HAS switched window 15
-; over to Flash and is executing from there. It's a small fixed routine in RAM (built
+; CHIP-WIDE while erasing, not just in the sector being erased -- so once "E" triggers the erase,
+; the monitor's OWN code (Flash-resident, via window 15) can no longer be fetched from until
+; it's done. The trigger write and poll loop therefore can't run from the monitor's normal
+; Flash-resident code at all -- they run from `erase_stub`, a small fixed routine in RAM (built
 ; once at boot, the same idea as `trampoline` but with no per-call patching needed, since it
 ; always targets window 1's fixed base address). Found this the hard way: the first working
 ; version of "E" crashed into an unimplemented opcode the instant the erase actually started,
@@ -470,13 +465,6 @@ cmd_examine_loop:
     JMP monitor_loop
 
 ; D aaaa bb [bb...] -- deposit one or more bytes starting at aaaa.
-;
-; $F000-$FFFF is rejected with "?": window 15 is read-only in hardware whatever is mapped behind
-; it (see W65C02GlueTop's header comment), so the store would be silently dropped and a following
-; "M" would show the old value -- confusing rather than informative. The check is per byte, not
-; just on the start address, because (ARG_ADDR),Y walks forward and a deposit starting late in
-; $EFxx could otherwise cross into the protected window part-way through. To genuinely write
-; whatever is behind window 15, point another window at the same bank and deposit through that.
 cmd_deposit:
     LDX #$01
     JSR skip_spaces
@@ -486,21 +474,9 @@ cmd_deposit_loop:
     JSR skip_spaces
     JSR parse_byte
     BCS cmd_deposit_done
-    PHA                     ; hold the parsed byte; the address arithmetic below clobbers A
-    TYA
-    CLC
-    ADC ARG_ADDR
-    LDA ARG_ADDR+1
-    ADC #$00                ; A = high byte of the effective address (ARG_ADDR + Y)
-    CMP #$F0
-    BCS cmd_deposit_readonly
-    PLA
     STA (ARG_ADDR),Y
     INY
     JMP cmd_deposit_loop
-cmd_deposit_readonly:
-    PLA                     ; discard the byte we never stored
-    JMP print_unknown_and_loop
 cmd_deposit_done:
     ; no output of its own -- read_line already printed a CRLF after Enter, and the prompt's own
     ; leading CRLF gives the usual one-blank-line separation before "> ".

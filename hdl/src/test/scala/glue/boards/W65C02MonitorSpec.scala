@@ -36,12 +36,12 @@ class W65C02MonitorSpec extends AnyFunSuite {
     val image = build("monitor.s")
     assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
 
-    // The image covers $F000-$FFFF and lives in the DUT's own BRAM (window 15's boot ROM), not
-    // in Flash -- nothing has to be provisioned for the CPU to find a reset vector and boot.
-    val resetVector = image(0x0FFC) | (image(0x0FFD) << 8)
-
-    SimConfig.compile(new W65C02GlueTestHarness(image.toSeq)).doSim(seed = 1) { dut =>
+    SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
       val mem = new SimMemory
+      // image covers $F000-$FFFF; window 15 (the monitor's boot page) defaults to Flash bank 0,
+      // so it loads verbatim at physical offset 0.
+      for (i <- image.indices) mem.flash(0 + i) = image(i)
+      val resetVector = mem.flash(0x0FFC) | (mem.flash(0x0FFD) << 8)
 
       val cpu = new Cpu6502(startPc = resetVector)
       val sys = new SimSystem(dut, cpu, mem)
@@ -102,19 +102,6 @@ class W65C02MonitorSpec extends AnyFunSuite {
       expect("D 1010 60\r\n\r\n> ")
       send("G 1010\r")
       expect("G 1010\r\nrunning...\r\n\r\n> ")
-
-      // D into window 15 is refused rather than silently dropped: the window is read-only in
-      // hardware, so the store would never land and a following M would show the old value.
-      send("D F100 EA\r")
-      expect("D F100 EA\r\n?\r\n\r\n> ")
-
-      // The check is per byte, not just on the start address -- this one starts in writable
-      // SRAM and walks into the protected window, so the first two bytes land and the third
-      // is refused.
-      send("D EFFE 11 22 33\r")
-      expect("D EFFE 11 22 33\r\n?\r\n\r\n> ")
-      send("M EFFE\r")
-      expect("M EFFE\r\nEFFE: 11 22 ")
     }
   }
 }

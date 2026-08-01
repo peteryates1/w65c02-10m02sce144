@@ -8,12 +8,11 @@ import spinal.core.sim._
 // cycle at a time: presents the CPU's next address/R-W right as a new LOW phase starts, waits
 // for the DUT's own generated PHI2 to go HIGH (the access window -- however many clk50 ticks
 // that takes, fast or stretched, is entirely the DUT's call), resolves the read/write against
-// SimMemory (or leaves the bus alone for the DUT to drive itself, on a read the FPGA answers
-// itself -- an I/O hole or the window-15 boot ROM), then feeds the result back into the CPU
-// model once PHI2 falls again.
+// SimMemory (or leaves the bus alone for the DUT to drive itself, on an I/O-hole read), then
+// feeds the result back into the CPU model once PHI2 falls again.
 //
 // Also checks that oeN/weN come out asserted exactly when a real memory chip is selected, and
-// that the DUT's own intent to drive cpuD (W65C02GlueTop.fpgaDrivesCpuD, peeked directly --
+// that the DUT's own intent to drive cpuD (W65C02GlueTop.ioHoleDrivesCpuD, peeked directly --
 // it's tagged simPublic, not wired out as a real port) matches exactly when it should -- both
 // in checkControlSignals -- measures the real elapsed simulated time (ns) a chip was actually
 // selected for and hands it to SimMemory.read/write to enforce the real datasheet access time,
@@ -46,11 +45,9 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
   // that, say, forgot to assert oeN on a real memory read would fail a test instead of going
   // unnoticed. Doesn't check pulse width/timing, only the asserted/deasserted level.
   //
-  // Also confirms the DUT's own intent to drive cpuD (W65C02GlueTop.fpgaDrivesCpuD) is
-  // asserted in exactly the one case it should be -- a read with no memory chip selected, which
-  // is either an I/O-hole read or a boot-ROM read -- and never otherwise. The invariant is the
-  // same for both: if no chip is selected on a read, the FPGA owes the CPU the data, and if one
-  // is, it must keep off the bus. This has to be a direct peek at that internal signal
+  // Also confirms the DUT's own intent to drive cpuD (W65C02GlueTop.ioHoleDrivesCpuD) is
+  // asserted in exactly the one case it should be (a read with no memory chip selected -- an
+  // I/O-hole read) and never otherwise. This has to be a direct peek at that internal signal
   // (accessible because it's tagged simPublic in W65C02GlueTop, not because it's wired to a
   // port) rather than a "did the bus read back what we expected" value check: SpinalHDL's
   // Analog simulation doesn't model genuine multi-driver electrical contention (no 'x'
@@ -62,22 +59,21 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
       if (memorySelected) {
         assert(!dut.io.weN.toBoolean, "weN must be asserted (low): a memory chip is selected for this write")
       } else {
-        assert(dut.io.weN.toBoolean, "weN must stay deasserted (high): no memory chip is selected (I/O hole, or read-only window 15)")
+        assert(dut.io.weN.toBoolean, "weN must stay deasserted (high): no memory chip is selected (I/O-hole write)")
       }
     } else {
       assert(dut.io.weN.toBoolean, "weN must stay deasserted (high) during a read cycle")
       if (memorySelected) {
         assert(!dut.io.oeN.toBoolean, "oeN must be asserted (low): a memory chip is selected for this read")
       } else {
-        assert(dut.io.oeN.toBoolean, "oeN must stay deasserted (high): no memory chip is selected (I/O hole, or the boot ROM)")
+        assert(dut.io.oeN.toBoolean, "oeN must stay deasserted (high): no memory chip is selected (I/O-hole read)")
       }
     }
 
-    val dutDrivesCpuD = dut.dut.core.fpgaDrivesCpuD.toBoolean
+    val dutDrivesCpuD = dut.dut.core.ioHoleDrivesCpuD.toBoolean
     val expectDutDrive = !cycle.isWrite && !memorySelected
     assert(dutDrivesCpuD == expectDutDrive,
-      s"DUT drive-intent for cpuD was $dutDrivesCpuD, expected $expectDutDrive " +
-        "(true only for a read the FPGA answers itself: an I/O hole or the boot ROM)")
+      s"DUT drive-intent for cpuD was $dutDrivesCpuD, expected $expectDutDrive (true only for an I/O-hole read)")
   }
 
   /** Runs exactly one CPU_PHI2 cycle. */
@@ -108,13 +104,13 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
       dut.io.busDrive #= false
     }
 
-    // For a read the FPGA answers itself (I/O hole or boot ROM), the DUT only drives cpuD while
-    // accessWindow (PHI2 high) is asserted -- sample it NOW, not after waitPhi2Level(false)
-    // below, or PHI2 will have already fallen, the DUT's drive will have already released, and
-    // the Analog net will have reverted to undriven (reads back as 0 in Verilator, not the
-    // value that was actually driven). Discovered by W65C02UartSpec's RX test reading back
-    // 0x00 instead of the byte that dbgIoHoleReadData/dbgUartRxData confirmed was latched.
-    val fpgaReadValue = if (!cycle.isWrite && chip.isEmpty) dut.io.busRead.toInt else 0
+    // For an I/O-hole read, the DUT only drives cpuD while accessWindow (PHI2 high) is
+    // asserted -- sample it NOW, not after waitPhi2Level(false) below, or PHI2 will have
+    // already fallen, the DUT's drive will have already released, and the Analog net will have
+    // reverted to undriven (reads back as 0 in Verilator, not the value that was actually
+    // driven). Discovered by W65C02UartSpec's RX test reading back 0x00 instead of the byte
+    // that dbgIoHoleReadData/dbgUartRxData confirmed was correctly latched.
+    val ioHoleReadValue = if (!cycle.isWrite && chip.isEmpty) dut.io.busRead.toInt else 0
 
     waitPhi2Level(false) // HIGH -> LOW: end of the access window
     val elapsedNs = (simTime() - highStart).toDouble
@@ -127,7 +123,7 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
         if (cycle.isWrite) mem.write(c, addr, cycle.writeData, elapsedNs, highStart)
         else readData = mem.read(c, addr, elapsedNs, highStart)
       case None =>
-        if (!cycle.isWrite) readData = fpgaReadValue
+        if (!cycle.isWrite) readData = ioHoleReadValue
     }
 
     cpu.completeBusCycle(readData)

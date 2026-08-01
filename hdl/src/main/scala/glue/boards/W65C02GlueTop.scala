@@ -23,21 +23,6 @@ import spinal.lib.com.uart._
 // Memory map / MMU (see PageTable for the full writeup):
 //  - CPU_A15-12 select one of 16 4K windows via a page table; window 0 ($0000-$0FFF) is
 //    hardwired to SRAM bank 0, windows 1-15 are registers at $00F1-$00FF.
-//  - Window 15 ($F000-$FFFF) reads from a 4K on-chip BRAM boot ROM by default, NOT from the
-//    page table -- `bootRom` is baked into the bitstream at elaboration time, so the reset
-//    vector at $FFFC/$FFFD exists the moment the FPGA is configured, with no dependency on
-//    anything ever having been written to Flash. $00ED bit 0 switches window 15 over to its
-//    normal page-table entry (which still defaults to {Flash, bank 0}) once firmware wants it.
-//    Because the ROM reloads from the bitstream on every configuration, a botched Flash erase
-//    can't leave the board unbootable.
-//  - Window 15 is READ-ONLY, unconditionally, whatever is mapped behind it (BRAM, SRAM or
-//    Flash). This is deliberately not a control bit: the wild store it protects against could
-//    clear a bit just as easily as it could corrupt the running code, so writing that page has
-//    to require deliberately pointing a SECOND window at the same bank and writing through
-//    that. It also means BRAM and non-BRAM window 15 behave identically -- BRAM has to drop
-//    writes regardless, so making the rule unconditional removes a mode distinction rather
-//    than adding one. Note the protection is window-scoped, not page-scoped: another window
-//    aimed at the same bank writes it freely, which is exactly what makes the alias work.
 //  - $00F0 is the Flash bank-override register: {enable:1, bank:7}, same bit shape as a normal
 //    page-table entry. Whenever enabled AND window 1 specifically is both the one being
 //    addressed and already Flash-selected, its stored bank is substituted with this register's
@@ -51,8 +36,6 @@ import spinal.lib.com.uart._
 //    command byte. Every other window, and SRAM entirely, is never affected by this register.
 //  - $00EE/$00EF are UART data/status: $00EE is data (write = TX, read = RX, clears RX-ready),
 //    $00EF is status (bit0 = RX ready, bit1 = TX ready, read-only) -- see the UART section below.
-//  - $00ED is the control register: bit 0 selects window 15's source (0 = BRAM boot ROM, the
-//    reset default, 1 = the window's page-table entry). Bits 1-7 are reserved and read 0.
 //  - All of the above are "holes": decoded independently of the page table and never passed
 //    through to SRAM (SRAM_CE# is held inactive for them, and the FPGA drives cpuD itself on
 //    reads), so there's no bus contention between SRAM's own output and the FPGA's registers.
@@ -77,14 +60,7 @@ import spinal.lib.com.uart._
 //    placeholder (10M02SCE144C8G).
 //  - No external reset input exists on the netlist yet; CPU_RESB comes from a simple internal
 //    power-on counter only.
-// `bootRom` is the 4096-byte image mapped at window 15 -- the compiled firmware/w65c02/monitor.s
-// in a real build (see W65C02GlueTopVerilog), or the all-$FF default for specs that don't care
-// about firmware. $FF is what an erased Flash page reads as, and it's also what cc65 fills the
-// unused part of the image with (w65c02.cfg's `fillval = $FF`), so a 4K copy of this image into
-// Flash only ever programs bits that need clearing.
-class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component {
-  require(bootRom.length == 4096, s"bootRom must be exactly 4096 bytes, got ${bootRom.length}")
-
+class W65C02GlueTop extends Component {
   val io = new Bundle {
     val clk50 = in Bool() // 50MHz reference, MAX10 pin 25 (CLK0n)
 
@@ -144,8 +120,7 @@ class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component 
     val isFlashOverrideReg = isZeroPage && zpByte === U(0xF0, 8 bits)
     val isUartData        = isZeroPage && zpByte === U(0xEE, 8 bits)
     val isUartStat        = isZeroPage && zpByte === U(0xEF, 8 bits)
-    val isCtrlReg         = isZeroPage && zpByte === U(0xED, 8 bits)
-    val isIoHole   = isPageReg || isFlashOverrideReg || isUartData || isUartStat || isCtrlReg
+    val isIoHole   = isPageReg || isFlashOverrideReg || isUartData || isUartStat
 
     val pageTable = new PageTable
     pageTable.io.pageSel := pageSel
@@ -172,49 +147,18 @@ class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component 
     val flashOverrideActive = isFlash && flashOverrideEnable && (pageSel === U(1, 4 bits))
     io.page := flashOverrideActive ? flashOverrideBank | entry(6 downto 0)
 
-    // ---- control register ($00ED) ----
-    // Only bit 0 exists; the read value is built from it rather than storing all 8 bits, so the
-    // reserved bits genuinely read 0 instead of reading back whatever firmware happened to write.
-    val windowFUsesPageTable = Reg(Bool()) init False
-    val ctrlRegValue = B(0, 7 bits) ## windowFUsesPageTable
-
-    val isWindowF     = pageSel === U(15, 4 bits)
-    val bootRomActive = isWindowF && !windowFUsesPageTable
-
-    // ---- boot ROM: 4K of on-chip BRAM behind window 15 (see the header comment) ----
-    // readSync, NOT readAsync: an asynchronous read can't map to an M9K block at all, and
-    // Quartus implements it as a combinational mux in logic instead -- that's exactly how the
-    // now-deleted BootstrapTop burned 1045 LEs (45% of the 10M02) and 0 memory bits on a ROM
-    // this same size. There's no sequencing to arrange for the registered address: the CPU has
-    // presented a settled address within tADS (40ns, 2 ticks) of PHI2 falling, and the LOW
-    // phase is 4 ticks, so the registered data is valid well before the HIGH phase even starts
-    // -- and the CPU doesn't sample until tDSR (15ns) before PHI2 falls again.
-    val bootRomMem  = Mem(Bits(8 bits), initialContent = bootRom.map(b => B(b & 0xFF, 8 bits)))
-    val bootRomData = bootRomMem.readSync(io.cpuA(11 downto 0).asUInt)
-
     // ---- stretched PHI2 ----
-    // The boot ROM is on-chip, so it's a fast-tier access even though window 15's page-table
-    // entry still says Flash -- without masking here, every BRAM fetch would be stretched to
-    // the 200ns Flash cycle for no reason.
     val phi2Gen = new Phi2Gen(lowTicks = 4, highTicksFast = 4, highTicksSlow = 6)
-    phi2Gen.io.isFlash := isFlash && !bootRomActive
+    phi2Gen.io.isFlash := isFlash
     io.cpuPhi2 := phi2Gen.io.phi2
 
     val accessWindow = phi2Gen.io.phi2 // HIGH phase = bus access window
 
     // ---- chip selects / strobes ----
-    // Three kinds of cycle never involve an external chip at all, and they share one rule: an
-    // I/O hole (the FPGA's own registers), a boot-ROM read (on-chip BRAM), and ANY write to
-    // read-only window 15. That last one has to suppress the chip selects and not just WE#:
-    // asserting FLASH_CE# for a write that can never complete would select the chip for a cycle
-    // with nothing to do -- and it would break the invariant SimSystem checks, that a selected
-    // chip on a write implies an asserted WE#. Deasserting OE# matters just as much as CE# on
-    // the read path, or SRAM/Flash would drive cpuD while the FPGA is driving it too.
-    val noExternalChip = isIoHole || bootRomActive || (isWindowF && !io.cpuRwb)
-    io.sramCeN  := !(accessWindow && !noExternalChip && !isFlash)
-    io.flashCeN := !(accessWindow && !noExternalChip && isFlash)
-    io.oeN      := !(accessWindow && !noExternalChip && io.cpuRwb)
-    io.weN      := !(accessWindow && !noExternalChip && !io.cpuRwb)
+    io.sramCeN  := !(accessWindow && !isIoHole && !isFlash)
+    io.flashCeN := !(accessWindow && !isIoHole && isFlash)
+    io.oeN      := !(accessWindow && !isIoHole && io.cpuRwb)
+    io.weN      := !(accessWindow && !isIoHole && !io.cpuRwb)
 
     // ---- page-register writes: latch on the last tick of the HIGH phase, while the CPU is
     // still guaranteed to be driving cpuD (rather than after PHI2 has already fallen) ----
@@ -227,11 +171,6 @@ class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component 
       phi2Gen.io.phaseEnd && accessWindow && !io.cpuRwb && isFlashOverrideReg
     when(flashOverrideWriteCapture) {
       flashOverride := io.cpuD
-    }
-
-    val ctrlRegWriteCapture = phi2Gen.io.phaseEnd && accessWindow && !io.cpuRwb && isCtrlReg
-    when(ctrlRegWriteCapture) {
-      windowFUsesPageTable := io.cpuD(0)
     }
 
     // ---- UART ($00EE data / $00EF status) -- 115200 8N1, no FIFO: a single-byte TX/RX holding
@@ -284,17 +223,13 @@ class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component 
 
     io.cts := uartRxReady // active low (TODO above): deassert while our RX holding register is full
 
-    // ---- reads the FPGA answers itself: drive cpuD instead of letting SRAM/Flash answer ----
-    // Two independent sources: the I/O holes (all inside zero page, hence window 0) and the
-    // boot ROM (window 15). They can never both be selected, so the ROM is simply the default
-    // and the holes override it -- no priority encoding needed.
-    val fpgaReadData = Bits(8 bits)
-    fpgaReadData := bootRomData
-    when(isPageReg)          { fpgaReadData := pageTable.io.rdData }
-    when(isFlashOverrideReg) { fpgaReadData := flashOverride }
-    when(isCtrlReg)          { fpgaReadData := ctrlRegValue }
-    when(isUartData)         { fpgaReadData := uartRxData }
-    when(isUartStat)         { fpgaReadData := uartStatus }
+    // ---- I/O hole reads: drive cpuD ourselves instead of letting SRAM answer ----
+    val ioHoleReadData = Bits(8 bits)
+    ioHoleReadData := B(0, 8 bits) // default case (never actually selects a real hole)
+    when(isPageReg)          { ioHoleReadData := pageTable.io.rdData }
+    when(isFlashOverrideReg) { ioHoleReadData := flashOverride }
+    when(isUartData)         { ioHoleReadData := uartRxData }
+    when(isUartStat)         { ioHoleReadData := uartStatus }
 
     // Named (not just inlined into the `when`) and simPublic (so a test harness can read it
     // cross-hierarchy without it becoming a real synthesized port) so a test harness can watch
@@ -303,10 +238,9 @@ class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component 
     // simulation doesn't model genuine multi-driver electrical contention (no 'x' resolution),
     // it just silently resolves conflicting drivers, and in testing that resolution happened to
     // favor whichever side the test bench itself was driving.
-    val fpgaDrivesCpuD =
-      (accessWindow && io.cpuRwb && (isIoHole || bootRomActive)).addTag(spinal.core.sim.SimPublic)
-    when(fpgaDrivesCpuD) {
-      io.cpuD := fpgaReadData
+    val ioHoleDrivesCpuD = (accessWindow && io.cpuRwb && isIoHole).addTag(spinal.core.sim.SimPublic)
+    when(ioHoleDrivesCpuD) {
+      io.cpuD := ioHoleReadData
     }
     // Otherwise io.cpuD is left unassigned (high-Z): SRAM/Flash drive reads via their own OE#,
     // and the CPU drives writes -- the FPGA never contends with either.
@@ -321,37 +255,7 @@ class W65C02GlueTop(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component 
   }
 }
 
-// Builds firmware/w65c02/monitor.s through the real cc65 toolchain and bakes the resulting 4K
-// image into the generated Verilog as window 15's boot ROM, so the bitstream a board is
-// configured with already contains everything the CPU needs to reach a prompt -- no Flash
-// provisioning step exists any more (see the header comment).
 object W65C02GlueTopVerilog extends App {
-  import java.io.File
-  import java.nio.file.Files
-  import scala.sys.process._
-
-  // Runnable both from the repo root (`sbt "hdl/runMain ..."`) and from hdl/ itself.
-  private val firmwareDir: File = {
-    val candidates = Seq(new File("firmware/w65c02"), new File("../firmware/w65c02"))
-    candidates.map(_.getCanonicalFile).find(_.isDirectory).getOrElse(
-      throw new RuntimeException(
-        s"Could not locate firmware/w65c02 from cwd=${new File(".").getCanonicalPath}"))
-  }
-
-  private def build(sourceRelPath: String): Array[Int] = {
-    val outFile = File.createTempFile("w65c02-cc65-", ".bin")
-    outFile.deleteOnExit()
-    val cmd = Seq("cl65", "-t", "none", "-C", "w65c02.cfg", "--cpu", "65C02",
-      "-o", outFile.getAbsolutePath, "crt0.s", sourceRelPath)
-    val exitCode = Process(cmd, cwd = firmwareDir).!
-    assert(exitCode == 0, s"cl65 failed building $sourceRelPath")
-    Files.readAllBytes(outFile.toPath).map(_ & 0xFF)
-  }
-
-  println("Building firmware/w65c02/monitor.s ...")
-  val image = build("monitor.s")
-  assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
-
   SpinalConfig(mode = Verilog, targetDirectory = "boards/10m02sce144/generated")
-    .generate(new W65C02GlueTop(image.toSeq))
+    .generate(new W65C02GlueTop)
 }
