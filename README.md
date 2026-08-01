@@ -177,9 +177,43 @@ build.sbt                      sbt root (mirrors the atari800-spinalhdl layout)
 hdl/src/main/scala/glue/boards/ SpinalHDL board tops
 hdl/src/test/scala/glue/sim/    the sim-only 6502 CPU model + memory model (see Testing)
 boards/10m02sce144/             Quartus project (device: MAX10 10M02SCE144)
+boards/10m04sce144/             Quartus project for the 10M04SCE144 board (see Boards below)
 boards/10m02sce144-bootstrap/   Quartus project for BootstrapTop (see Bootstrap below)
 firmware/w65c02/                cc65 (ca65/ld65) sources that run ON the W65C02, not the FPGA
 ```
+
+## Boards
+
+The RTL is device-independent -- what differs between boards is the `.qsf`'s
+`DEVICE` line and its pin assignments, both of which come straight from that
+board's netlist.
+
+| Project | Device | Package | Netlist |
+|---------|--------|---------|---------|
+| `boards/10m02sce144/` | 10M02SCE144C8G | TQFP-144 | `Netlist_w65c02-10m02sce144.enet` |
+| `boards/10m04sce144/` | 10M04SCE144C8G | EQFP-144 | `Netlist_w65c02-10m04sce144.enet` |
+
+The 10M02SCE144 (TQFP-144) is **not** pin-compatible with the rest of the MAX10
+family; the 10M04SCE144 (EQFP-144) is, all the way up to the 10M25. So the
+10M04 board is the one to build on if there's any chance of wanting a bigger
+part later -- retargeting it to a 10M08/10M16/10M25 is a one-line `DEVICE`
+change with the pin assignments untouched, whereas moving off the 10M02 means
+respinning the PCB.
+
+Every component except U2 is identical between the two netlists, so
+`boards/10m04sce144/w65c02_glue.qsf` reuses `../10m02sce144/`'s generated
+Verilog and `.sdc` directly rather than duplicating them -- only the pin
+locations are its own.
+
+It has been compiled for real (Quartus Prime Lite 25.1): 0 errors, 448/4032 LEs
+(11%), 236 registers, 51/101 pins (50%), and it closes timing with positive
+slack in every corner (worst setup +0.742ns slow-85C, worst hold +0.151ns
+fast-0C). Note that's a much thinner setup margin than the 10M02 fit's +4.862ns
+on the same RTL and the same `.sdc` -- different device, different routing --
+so it's the number to watch if the combinational decode chain grows.
+
+`boards/10m04sce144/mapping.ods` is the working spreadsheet the pin assignments
+were derived from.
 
 ## Building
 
@@ -705,5 +739,7 @@ in `BootstrapTopSpec`.
 - **No external reset input** exists on the netlist yet; `CPU_RESB` comes only
   from the FPGA's internal power-on counter.
 - **Device speed grade / temperature suffix** for the Quartus `DEVICE`
-  assignment -- the netlist only gives `10M02SCE144`, no `C8G`/`I7G`/etc.
-  suffix; `w65c02_glue.qsf` uses `10M02SCE144C8G` as a placeholder.
+  assignment -- neither netlist gives a `C8G`/`I7G`/etc. suffix, just
+  `10M02SCE144` / `10M04SCE144`, so both `.qsf`s use a `C8G` placeholder. The
+  timing numbers quoted above are only as good as that guess, and the 10M04
+  fit's +0.742ns setup margin has the least room to absorb being wrong.
