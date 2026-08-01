@@ -19,6 +19,8 @@ boards/**/*.map
 boards/**/*.cof
 boards/**/*.jic
 boards/**/*.log
+# EDA_SIMULATION_TOOL output (gate-level .vo netlists Quartus regenerates on every compile)
+boards/**/simulation/
 
 # Simulation
 simWorkspace/
