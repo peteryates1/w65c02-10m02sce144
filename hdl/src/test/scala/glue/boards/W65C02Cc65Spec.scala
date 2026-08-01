@@ -33,19 +33,18 @@ class W65C02Cc65Spec extends AnyFunSuite {
     val image = build("examples/bankswitch.s")
     assert(image.length == 0x1000, s"expected a full 4K ROM image (see w65c02.cfg's ROM fill), got ${image.length} bytes")
 
-    SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
+    // Genuinely read the linked RESET vector rather than assuming an entry address -- crt0.s
+    // put reset's address at $FFFC/$FFFD, exactly where a real 65C02 would fetch it from. The
+    // image covers $F000-$FFFF and is baked into the DUT's BRAM as window 15's boot ROM, so
+    // offset $0FFC within the image IS what the CPU reads at $FFFC.
+    val resetVector = image(0x0FFC) | (image(0x0FFD) << 8)
+
+    SimConfig.compile(new W65C02GlueTestHarness(image.toSeq)).doSim(seed = 1) { dut =>
       val mem = new SimMemory
-      // image covers $F000-$FFFF; under the default boot mapping window 15 is the only Flash
-      // window, defaulting to bank 0, so the image loads verbatim at physical offset 0.
-      for (i <- image.indices) mem.flash(0 + i) = image(i)
       // Same sentinels as W65C02RunCodeSpec's BankSwitchProgram.
       mem.sram(mem.physAddr(page = 1, cpuA = 0x1000)) = 0xAA
       mem.sram(mem.physAddr(page = 25, cpuA = 0x1000)) = 0x55
 
-      // Genuinely read the linked RESET vector rather than assuming an entry address -- crt0.s
-      // put reset's address at $FFFC/$FFFD, exactly where a real 65C02 would fetch it from
-      // (physically bank 0's own $0FFC/$0FFD, per window 15's default mapping).
-      val resetVector = mem.flash(0x0FFC) | (mem.flash(0x0FFD) << 8)
       val cpu = new Cpu6502(startPc = resetVector)
       val sys = new SimSystem(dut, cpu, mem)
       sys.startClock()

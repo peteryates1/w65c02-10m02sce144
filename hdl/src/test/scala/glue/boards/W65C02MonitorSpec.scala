@@ -36,12 +36,12 @@ class W65C02MonitorSpec extends AnyFunSuite {
     val image = build("monitor.s")
     assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
 
-    SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
+    // The image covers $F000-$FFFF and lives in the DUT's own BRAM (window 15's boot ROM), not
+    // in Flash -- nothing has to be provisioned for the CPU to find a reset vector and boot.
+    val resetVector = image(0x0FFC) | (image(0x0FFD) << 8)
+
+    SimConfig.compile(new W65C02GlueTestHarness(image.toSeq)).doSim(seed = 1) { dut =>
       val mem = new SimMemory
-      // image covers $F000-$FFFF; window 15 (the monitor's boot page) defaults to Flash bank 0,
-      // so it loads verbatim at physical offset 0.
-      for (i <- image.indices) mem.flash(0 + i) = image(i)
-      val resetVector = mem.flash(0x0FFC) | (mem.flash(0x0FFD) << 8)
 
       val cpu = new Cpu6502(startPc = resetVector)
       val sys = new SimSystem(dut, cpu, mem)

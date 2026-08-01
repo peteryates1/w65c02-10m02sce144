@@ -9,7 +9,10 @@ import spinal.core._
 //
 // Shared by W65C02GlueTopSpec (direct bus-decode checks) and W65C02RunCodeSpec (a full
 // Cpu6502 model running real instructions against it).
-class W65C02GlueTestHarness extends Component {
+// `bootRom` is forwarded straight to W65C02GlueTop -- specs that boot real firmware pass the
+// compiled image here (it lives in the DUT's BRAM now, not in SimMemory's flash array), and
+// everything else takes the all-$FF default.
+class W65C02GlueTestHarness(bootRom: Seq[Int] = Seq.fill(4096)(0xFF)) extends Component {
   val io = new Bundle {
     val clk50   = in  Bool()
     val cpuA    = in  Bits (16 bits)
@@ -43,7 +46,7 @@ class W65C02GlueTestHarness extends Component {
     val cts = out Bool()
   }
 
-  val dut = new W65C02GlueTop
+  val dut = new W65C02GlueTop(bootRom)
   dut.io.clk50   := io.clk50
   dut.io.cpuA    := io.cpuA
   dut.io.cpuRwb  := io.cpuRwb
