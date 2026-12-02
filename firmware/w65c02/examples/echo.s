@@ -8,13 +8,13 @@
 .segment "CODE"
 _start:
 loop:
-    LDA $00EF       ; status
+    LDA $0F01       ; status
     AND #$01        ; RX ready?
     BEQ loop        ; no data yet, keep polling
 wait_tx:
-    LDA $00EF
+    LDA $0F01
     AND #$02        ; TX ready?
     BEQ wait_tx
-    LDA $00EE       ; read the received byte (clears RX-ready)
-    STA $00EE       ; write it straight back out (echo)
+    LDA $0F00       ; read the received byte (clears RX-ready)
+    STA $0F00       ; write it straight back out (echo)
     JMP loop

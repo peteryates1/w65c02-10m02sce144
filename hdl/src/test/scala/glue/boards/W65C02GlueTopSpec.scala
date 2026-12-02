@@ -8,23 +8,23 @@ import spinal.core.sim._
 // with W65C02RunCodeSpec.
 class W65C02GlueTopSpec extends AnyFunSuite {
 
-  // W65C02GlueTop takes its clock on a plain named port (clk50), not SpinalSim's synthetic
+  // W65C02GlueTop takes its clock on a plain named port (clkRef), not SpinalSim's synthetic
   // default "clk" -- so dut.clockDomain (which drives that synthetic default) never ticks our
-  // logic at all. Drive clk50 by hand instead, and step by counting its edges.
+  // logic at all. Drive clkRef by hand instead, and step by counting its edges.
   def startClock(dut: W65C02GlueTestHarness, period: Long = 10): Unit = {
-    dut.io.clk50 #= false
+    dut.io.clkRef #= false
     fork {
       while (true) {
         sleep(period / 2)
-        dut.io.clk50 #= !dut.io.clk50.toBoolean
+        dut.io.clkRef #= !dut.io.clkRef.toBoolean
       }
     }
   }
 
   def step(dut: W65C02GlueTestHarness, cycles: Int = 1): Unit = {
     for (_ <- 0 until cycles) {
-      waitUntil(dut.io.clk50.toBoolean == false)
-      waitUntil(dut.io.clk50.toBoolean == true)
+      waitUntil(dut.io.clkRef.toBoolean == false)
+      waitUntil(dut.io.clkRef.toBoolean == true)
       sleep(1) // let combinational logic settle just past the edge before we sample
     }
   }
@@ -96,37 +96,37 @@ class W65C02GlueTopSpec extends AnyFunSuite {
     }
   }
 
-  test("$00F0 (Flash bank-override register) is disabled by default and reads back 0") {
+  test("$0F02 (Flash bank-override register) is disabled by default and reads back 0") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 3) { dut =>
       startClock(dut)
       idle(dut)
-      dut.io.cpuA #= 0x00F0
+      dut.io.cpuA #= 0x0F02
       step(dut, 20)
 
       for (_ <- 0 until 20) {
-        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for the $00F0 hole itself")
-        assert(dut.io.flashCeN.toBoolean, "flashCeN must never assert for the $00F0 hole itself")
+        assert(dut.io.sramCeN.toBoolean, "sramCeN must never assert for the $0F02 hole itself")
+        assert(dut.io.flashCeN.toBoolean, "flashCeN must never assert for the $0F02 hole itself")
         step(dut)
       }
       assert(dut.io.busRead.toInt == 0, "the override register should reset disabled (0), same as before it existed")
     }
   }
 
-  test("$00F0's override substitutes the bank only for window 1, never other windows (even Flash ones) or SRAM") {
+  test("$0F02's override substitutes the bank only for window 1, never other windows (even Flash ones) or SRAM") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 6) { dut =>
       startClock(dut)
       idle(dut)
 
       // Point window 1 at Flash (any bank -- about to be overridden), so the override has a
       // Flash-selected window 1 to actually apply to.
-      dut.io.cpuA #= 0x00F1
+      dut.io.cpuA #= 0x0F11
       dut.io.cpuRwb #= false
       dut.io.busDrive #= true
       dut.io.busValue #= 0x80 // {Flash, bank 0}
       step(dut, 20)
 
       // Enable the override: {enable=1, bank=99}.
-      dut.io.cpuA #= 0x00F0
+      dut.io.cpuA #= 0x0F02
       dut.io.busValue #= (0x80 | 99)
       step(dut, 20)
       dut.io.busDrive #= false
@@ -165,7 +165,7 @@ class W65C02GlueTopSpec extends AnyFunSuite {
     }
   }
 
-  test("a write to $00F5 (window 5's page register) is visible from then on") {
+  test("a write to $0F15 (window 5's page register) is visible from then on") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 4) { dut =>
       startClock(dut)
       idle(dut)
@@ -175,9 +175,9 @@ class W65C02GlueTopSpec extends AnyFunSuite {
       step(dut, 20)
       assert(dut.io.page.toInt == 5, "window 5 should default to bank 5")
 
-      // Write {Flash, bank 99} into window 5's register at $00F5.
+      // Write {Flash, bank 99} into window 5's register at $0F15.
       val newVal = 0x80 | 99
-      dut.io.cpuA #= 0x00F5
+      dut.io.cpuA #= 0x0F15
       dut.io.cpuRwb #= false // write
       dut.io.busDrive #= true
       dut.io.busValue #= newVal

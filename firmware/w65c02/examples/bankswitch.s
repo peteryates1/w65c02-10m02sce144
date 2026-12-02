@@ -12,7 +12,7 @@ _start:
     LDA #$42
     STA $1000       ; window 1 is still {SRAM, bank 1} here
     LDA #$19        ; {SRAM, bank 25} -- see PageTable's entry format
-    STA $00F1       ; re-point window 1's page register at bank 25
+    STA $0F11       ; re-point window 1's page register at bank 25
     LDA $1000       ; now reads from SRAM bank 25, not bank 1
     STA $1001       ; write it back out, still under the bank-25 mapping
 loop:

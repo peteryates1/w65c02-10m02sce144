@@ -1,10 +1,14 @@
 # w65c02-10m02sce144
 
-A **W65C02S6TQG-14** single-board computer glued together by a **MAX10
-10M02SCE144** FPGA, written in **SpinalHDL**. The FPGA sits on the 65C02's bus
-and is the only thing connected to memory: it decodes addresses, generates
-chip-selects for a banked SRAM and Flash, and (eventually) the CPU clock and
-reset.
+A **W65C02S6TQG-14** single-board computer glued together by a programmable
+logic device, written in **SpinalHDL**. The device sits on the 65C02's bus and is
+the only thing connected to memory: it decodes addresses, generates chip-selects
+for a banked SRAM and Flash, generates the CPU clock and reset, and -- on the
+primary board -- holds the boot ROM the CPU starts from.
+
+The project began on a **MAX10 10M02SCE144** (hence the repo name) and is moving
+to an **EPM570T100C5** MAX II CPLD, which is now the primary target -- see
+[Boards](#boards) and [Boot](#boot) for why.
 
 Everything here is derived from
 [`Netlist_w65c02-10m02sce144.enet`](Netlist_w65c02-10m02sce144.enet), which is
@@ -27,7 +31,7 @@ pin-compatible up to the 10M25. See [Boards](#boards) below.
 | U3  | CY7C1049GN30-10ZSXIT | 512K x8 SRAM |
 | U4  | SST39VF040704ITU | 512K x8 parallel Flash |
 | U5  | CH340E | USB-UART bridge |
-| X1  | ECS-2333-500-BN-TR | 50MHz oscillator -> `CLK_50MHz` (output enable tied to 3V3) |
+| X1/X2 | 50MHz on the MAX 10 boards; 60MHz (`CLK`) on the EPM570 board, 5032 4-pad, output enable tied to 3V3 -- the EPM570 netlist does not yet name a part for it |
 | J1  | U-F-M5SS-W-5 | USB micro-B, into the CH340E |
 | CN1 | JST SM05B-SRSS | JTAG header (GND + TCK/TDI/TDO/TMS, pulled up via R3-R6) |
 | H1-H4 | 16-pin 2.54mm headers | Unused FPGA IO broken out for prototyping |
@@ -36,7 +40,7 @@ pin-compatible up to the 10M25. See [Boards](#boards) below.
 ### Bus topology
 
 - `CPU_A0-15`, `CPU_D0-7`, and every 65C02 control line (`RWB`, `SYNC`, `MLB`,
-  `VPB`, `BE`, `PHI2`, `RESB`, `RDY`, `IRQB`, `NMIB`, `SOB`) land **only on the
+  `VPB`, `BE`, `PHI2`, `RESB`, `IRQB`, `NMIB`, `SOB`) land **only on the
   FPGA** -- the CPU talks to the FPGA, not directly to memory.
 - `CPU_A0-11` and `CPU_D0-7` are **also** wired straight to the SRAM (U3) and
   Flash (U4) address/data pins: the low 4K address window and the data bus are
@@ -50,20 +54,41 @@ pin-compatible up to the 10M25. See [Boards](#boards) below.
   sequencing happens in the FPGA.
 - The CH340E USB-UART bridge connects to FPGA `RXD`/`TXD`/`RTS#`/`CTS#`
   directly, driving a real UART peripheral (see [UART](#uart) below) mapped at
-  `$00EE`/`$00EF`, plus an activity LED (LED1) driven from the CH340 itself,
+  `$0F00`/`$0F01`, plus an activity LED (LED1) driven from the CH340 itself,
   not the FPGA.
 
 ## Memory map
 
 CPU_A15-12 (the top address nibble) select one of 16 4K windows via a page
-table (`PageTable.scala`):
+table (`PageTable.scala`). The space falls into three zones, and the difference
+between them is what decides where anything may be *linked*:
+
+| range | zone | backing |
+|---|---|---|
+| `$0000`-`$0FFF` | **window 0** | hardwired `{SRAM, bank 0}` -- guaranteed at link time |
+| `$1000`-`$EFFF` | **windows 1-14**, application program space | page-table entries: SRAM banks 1-14 at power-on, any of them re-pointable at Flash while running |
+| `$F000`-`$FFFF` | **window 15**, the boot page | `{Flash, bank 0}` at power-on -- where the reset vector resolves |
+
+The middle zone is the one worth being careful about: `$1000` is window 1's base,
+so what backs it is a **runtime** property, not a link-time one. The linker
+config calls it `APP` rather than "RAM2" for that reason -- it is where a program
+larger than the 4K boot page lives (by mapping the windows it needs), not simply
+more RAM. Only window 0 can be relied on to be RAM without consulting the page
+table.
 
 - **Window 0** (`$0000-$0FFF`) is hardwired to `{SRAM, bank 0}` -- not a
   register, so it can never be banked away. This protects the zero page, the
-  stack, and the page table's own registers (all of which live in this
-  window).
-- **Windows 1-15** are real 8-bit registers at `$00F1`-`$00FF` (window *N* ->
-  `$00F0+N`), format `{memSel:1, bank:7}` (`memSel` 0 = SRAM / 1 = Flash,
+  stack, and the whole I/O block (all of which live in this window).
+- **The I/O block is `$0F00`-`$0FFF`**, at the top of window 0. I/O is never
+  paged: the hardware decodes the entire page as a hole -- chip selects off,
+  writes to unimplemented addresses dropped, reads returning the hole default
+  -- rather than only the addresses that decode to a register, so SRAM can't
+  poke through the gaps and adding a register later can't silently take RAM
+  away. Putting it in the one window that is never remapped means no other
+  window has to account for it. Registers currently occupy `$0F00`-`$0F1F`;
+  the block can extend backwards into `$0E00` if it ever needs to.
+- **Windows 1-15** are real 8-bit registers at `$0F11`-`$0F1F` (window *N* ->
+  `$0F10+N`), format `{memSel:1, bank:7}` (`memSel` 0 = SRAM / 1 = Flash,
   `bank` drives the shared `PAGE[6:0]` bus). Reset default is all-SRAM
   except one boot page: windows 1-14 -> SRAM banks 1-14, window 15 ->
   `{Flash, bank 0}` -- combined with window 0's hardwired SRAM bank 0, that's
@@ -74,7 +99,11 @@ table (`PageTable.scala`):
   itself once running -- every firmware program here (~1.2KB at most)
   currently fits comfortably within that single boot page, so none of them
   need to.
-- **`$00F0`** is the Flash bank-override register: `{enable:1, bank:7}`, same
+- **`$0F10`** is window 0's slot and is reserved: window 0 is hardwired, so
+  writes there are dropped and reads return 0. Excluding it from the decode
+  also lets Quartus optimise away the 8 flip-flops of the page table's unused
+  `regs(0)` padding -- measured, 528 LEs with it against 522 without.
+- **`$0F02`** is the Flash bank-override register: `{enable:1, bank:7}`, same
   bit shape as a normal page-table entry. Whenever enabled *and* window 1
   specifically is both the one being addressed and already Flash-selected,
   its stored bank is substituted with this register's bank on the shared
@@ -83,7 +112,23 @@ table (`PageTable.scala`):
   page); a broader override would redirect the CPU's own instruction
   fetches the instant it's enabled (see [Flash management](#flash-management-ecs)
   below for why this exists and how it's used).
-- **`$00EE`/`$00EF`** are UART data/status -- see [UART](#uart) below.
+- **`$0F00`/`$0F01`** are UART data/status -- see [UART](#uart) below.
+- **`$0F03`** is the boot-overlay control register -- see [Boot](#boot) below.
+
+The block lived in zero page (`$00ED`-`$00FF`) until it was moved out, and the
+reason is worth recording: the 6502 issues spurious reads the program never
+asked for, and two of them land in zero page -- `zp,X` re-reads its un-indexed
+base, and `(zp),Y` re-reads its pointer's high byte. With a
+read-with-side-effect register like UART data down there, whether a spurious
+read was harmless depended on which register happened to sit next to a pointer
+or an index base: `monitor.s`'s `LDA $F0,X` page-register indexing already spent
+a spurious read on `$00F0` every time, harmless *only* because that register's
+read had no side effect. At `$0F00` the whole class is structurally impossible,
+since no spurious read can leave zero page except into the instruction stream.
+It also hands back all 19 bytes of the scarcest space on the part, which cc65's
+C runtime will want. The cost is one byte and one cycle per access, which only
+shows up in the UFM-resident boot loop (~48us against an 87us budget, ~1.8x
+margin), and **+2 LEs** net.
 
 All of the above are "holes": decoded independently of the page table and
 never passed through to SRAM (`SRAM_CE#` stays inactive for them, and the
@@ -93,12 +138,12 @@ SRAM's own output and the FPGA's registers.
 ### UART
 
 A real UART (`spinal.lib.com.uart.UartCtrl`, 115200 8N1) is mapped at
-`$00EE`/`$00EF`, no FIFO -- a single-byte TX/RX holding register each, so
+`$0F00`/`$0F01`, no FIFO -- a single-byte TX/RX holding register each, so
 firmware must poll status before every access, like a classic 6551/16450
 rather than a buffered UART:
 
-- **`$00EE`** (data) -- write to transmit; read to receive (clears RX-ready).
-- **`$00EF`** (status, read-only) -- bit0 = RX ready, bit1 = TX ready.
+- **`$0F00`** (data) -- write to transmit; read to receive (clears RX-ready).
+- **`$0F01`** (status, read-only) -- bit0 = RX ready, bit1 = TX ready.
 
 `firmware/w65c02/examples/echo.s` is a minimal polling echo loop exercising
 this register interface. `CTS#` reflects "our RX holding register is empty";
@@ -166,9 +211,13 @@ for 8MHz at 3.3V (Table 6-3: `tCYC`>=125ns, `tPWH`>=62ns, `tPWL`>=63ns,
 `tADS`<=40ns, `tDSR`>=15ns -- the `-14` in the part number is a 5V rating),
 the CY7C1049GN30-10 SRAM needs <=10ns, and the SST39VF040-70 Flash needs
 <=70ns. That gives an 8-tick (160ns, 6.25MHz) SRAM/IO cycle and a 10-tick
-(200ns, 5MHz) Flash cycle, both comfortably inside the CPU's 125ns/8MHz
-minimum. FPGA-internal decode delay and board trace delay aren't
-characterized yet, so there's still margin unaccounted for either way.
+(200ns, 5MHz) Flash cycle at 50MHz, both comfortably inside the CPU's
+125ns/8MHz minimum. At the EPM570 board's 60MHz the same `(4, 4, 6)` tick
+counts give a 133.3ns (**7.5MHz**) SRAM/IO cycle and a 166.7ns (6.0MHz) Flash
+cycle. FPGA-internal decode delay is now characterized on the real device --
+`cpuA` -> `page` 21ns, phi2 register -> `OE#` 8ns, worst-case slow-85C on the
+C5 -- so the Flash window's budget (100ns against 8 + 70 + 15 = 93ns needed)
+has ~7ns of real margin; board trace delay is still a placeholder.
 
 ## Project layout
 
@@ -176,6 +225,8 @@ characterized yet, so there's still margin unaccounted for either way.
 build.sbt                      sbt root (mirrors the atari800-spinalhdl layout)
 hdl/src/main/scala/glue/boards/ SpinalHDL board tops
 hdl/src/test/scala/glue/sim/    the sim-only 6502 CPU model + memory model (see Testing)
+boards/epm570t100c5/            Quartus project for the primary board (EPM570T100C5),
+                                plus its generated/ Verilog, .sdc and bootloader.mif
 boards/10m02sce144/             Quartus project (device: MAX10 10M02SCE144)
 boards/10m04sce144/             Quartus project for the 10M04SCE144 board (see Boards below)
 boards/10m02sce144-bootstrap/   Quartus project for BootstrapTop (see Bootstrap below)
@@ -190,8 +241,29 @@ board's netlist.
 
 | Project | Device | Package | Netlist |
 |---------|--------|---------|---------|
+| `boards/epm570t100c5/` **(primary)** | EPM570T100C5 | TQFP-100 | `Netlist_PCB1_2026-11-18.enet` |
 | `boards/10m02sce144/` | 10M02SCE144C8G | TQFP-144 | `Netlist_w65c02-10m02sce144.enet` |
 | `boards/10m04sce144/` | 10M04SCE144C8G | EQFP-144 | `Netlist_w65c02-10m04sce144.enet` |
+
+The **EPM570T100C5** (a MAX II CPLD) is now the primary target and the two MAX 10
+boards are on their way out. Two things drove the move: only the C5 speed grade
+is obtainable, and -- unlike the MAX 10 "Compact" parts, which cannot
+pre-initialize on-chip memory at all -- the EPM570's 1KB UFM *is* programmed as
+part of the POF, which is what makes a self-sufficient boot ROM possible (see
+[Boot](#boot) below). It runs a **60MHz** reference rather than 50MHz, which is
+worth being precise about: each PHI2 phase is a whole number of reference ticks,
+so four ticks have to cover the W65C02S's 63ns tPWL minimum at 3.3V, capping the
+reference at **63.49MHz**. Above that a fifth tick appears and PHI2 gets
+*slower* -- 64MHz yields 7.11MHz and 66.666MHz yields 6.67MHz, against 7.5MHz at
+60MHz (and 6.25MHz at 50MHz). `BoardConfig` in `W65C02GlueTop.scala` carries the
+per-board frequency and tick counts; `W65C02GlueTopVerilog` generates every
+target so they cannot drift apart.
+
+Measured on the real device (Quartus 18.1, EPM570T100C5, slow 85C): **548/570
+LEs (96%)**, UFM 1/1, 51/76 pins, worst setup **+2.080ns** and worst hold
+**+1.401ns** against the 16.667ns clock, fully constrained for both. Closing
+60MHz on the C5 *requires* the `pageTable`-registers multicycle in that board's
+`.sdc` -- held to a single period those paths miss by -2.447ns.
 
 The 10M02SCE144 (TQFP-144) is **not** pin-compatible with the rest of the MAX10
 family; the 10M04SCE144 (EQFP-144) is, all the way up to the 10M25. So the
@@ -232,7 +304,7 @@ This has actually been run (Quartus Prime Lite 25.1): 0 errors, fits at 444/
 numbers -- an earlier revision of this doc cited a stale 282 LEs/145
 registers figure measured before the UART peripheral existed, and never
 updated after).
-`w65c02_glue.sdc` constrains `clk50` plus `set_input_delay`/`set_output_delay`
+`w65c02_glue.sdc` constrains the reference clock (`clkRef`) plus `set_input_delay`/`set_output_delay`
 on every other port (board-trace-delay numbers are placeholders -- there's no
 PCB layout yet to measure real trace lengths from), so the design is now
 *fully* constrained and closes with positive slack in every corner (worst
@@ -241,12 +313,12 @@ surfaced two real multicycle-path gaps, both the same underlying issue from
 two different sources:
 
 - Every FPGA output here is a purely combinational function of
-  `cpuA`/`cpuRwb` (no registered I/O stage), so plain single-clk50-period
+  `cpuA`/`cpuRwb` (no registered I/O stage), so plain single-clkRef-period
   analysis was checking a 20ns budget against the `cpuA` -> `PageTable`
   register-array mux -> `cpuD` decode chain (6 logic levels, ~16.5ns
   worst-case) -- and failed at -0.532ns before a `set_multicycle_path`
   (4 setup / 3 hold) was added reflecting that this path actually has the
-  entire LOW phase (>= 4 clk50 periods) to settle, not one.
+  entire LOW phase (>= 4 clkRef periods) to settle, not one.
 - That constraint only covered paths starting from CPU input ports, though
   -- reading back a stored register's own value (e.g. a page-table entry,
   for `P`) reaches `cpuD` through that exact same slow-settling mux tree,
@@ -284,7 +356,7 @@ runs the SpinalSim (Verilator-backed) test suite:
 - `W65C02GlueTopSpec` -- bus-level integration: SRAM/Flash chip-select decode
   (including that window 15 defaults to Flash bank 0 while every other
   window, e.g. 8, defaults to SRAM), a page-register write actually
-  re-mapping a window, PHI2 stretching end-to-end, and the `$00F0` Flash
+  re-mapping a window, PHI2 stretching end-to-end, and the `$0F02` Flash
   bank-override register -- disabled by default, substitutes the bank only
   for window 1 when it's Flash-selected, and never for any other window
   (Flash-selected or not) or SRAM.
@@ -305,6 +377,10 @@ runs the SpinalSim (Verilator-backed) test suite:
 - `Cpu6502Spec` -- direct unit tests for `Cpu6502` itself, against a trivial
   flat 64K memory array rather than the full DUT/Verilator -- fast, and
   exercises `JSR`/`RTS`/stack round-trips, `ADC`/`SBC` carry/overflow,
+  `BRA`/`STZ`/`JMP (abs)` cycle counts (including that a page-crossing `BRA`
+  costs a 4th cycle, measured against the PC *after* the operand fetch rather
+  than the instruction's own page, and that the W65C02S's indexed page-crossing
+  penalty cycle re-reads the last instruction byte),
   indexed/indirect addressing (including that page-crossing costs the real
   extra cycle -- and only when it actually crosses, for reads; writes always
   pay it), and confirms the exact cycle counts, not just final register
@@ -321,8 +397,8 @@ runs the SpinalSim (Verilator-backed) test suite:
   operand fits in a byte, and `crt0.s` needs `TXS` to set up the stack pointer.
 - `W65C02UartSpec` -- register-level and serial-waveform-level checks for the
   real UART: status defaults, a written byte decoded correctly off `txd` at
-  115200 8N1, and a bit-banged `rxd` frame showing up correctly at `$00EE`
-  with `$00EF`'s RX-ready bit set then cleared on read. See [UART](#uart)
+  115200 8N1, and a bit-banged `rxd` frame showing up correctly at `$0F00`
+  with `$0F01`'s RX-ready bit set then cleared on read. See [UART](#uart)
   above for the two real bugs this test suite caught.
 - `W65C02MonitorSpec` -- builds `firmware/w65c02/monitor.s` (see
   [Monitor](#monitor-v1) below) and drives a full scripted UART session
@@ -380,7 +456,7 @@ runs the SpinalSim (Verilator-backed) test suite:
 `SimMemory` enforces real AC timing rather than just modeling function: `read`/
 `write` take the real elapsed simulated time (ns) the chip was actually
 selected for (measured in `SimSystem` from the DUT's own generated `PHI2`,
-not clk50 tick counts) and assert it met the real datasheet access time for
+not clkRef tick counts) and assert it met the real datasheet access time for
 whichever chip was selected (SRAM 10ns, Flash 70ns) -- this is what actually
 validates `Phi2Gen`'s tick budget against the real chips, rather than just
 the decode logic. It caught a real bug while being added: `W65C02GlueTop`
@@ -424,7 +500,57 @@ Bus contention is also checked, two ways:
 it -- including the page-crossing penalty cycle for indexed/indirect
 addressing (absolute,X/Y, `(zp),Y`) and for taken branches -- since this
 project's whole point is testing the custom stretched-clock generator against
-real timing, not just functional behavior. Remaining simplifications in
+real timing, not just functional behavior.
+
+65C02-specific opcodes get added to the model when firmware wants them, rather
+than firmware being written around their absence -- a missing opcode silently
+constrains what the firmware is allowed to be, which is the wrong way round.
+`BRA` and `STZ` (all four addressing modes) were added for exactly that reason:
+`bootloader.s` had been contorted into `JMP`s where a branch reads better and
+`LDA #$00`/`STA` where `STZ` would do. Neither needed a guess -- `BRA` is the
+existing taken-branch timing (3 cycles, 4 across a page), and `STZ`'s modes are
+`STA`'s with a constant source (3/4/4/5). `JMP (abs)` is in too, at the
+W65C02S's **six** cycles rather than the NMOS part's five, with the pointer's
+page incrementing correctly across `$xxFF` -- Table 4-1 gives the count and
+Table 7-1 explains that the extra cycle *is* that fix. `monitor.s` keeps its
+patched JSR/RTS trampoline, but only because the 6502 has no `JSR (indirect)`
+at all; a jump is not a call.
+
+Chasing that down turned up **three real bugs** in the model, all in which
+address a dummy/penalty cycle drives. These spurious reads are inherent W65C02S
+behaviour, not faults -- the silicon really does them; the faults were in where
+the model put them. That matters on this board because a dummy read at the wrong
+address decodes the wrong window a cycle early, moving `SRAM_CE#`/`FLASH_CE#`
+and `Phi2Gen`'s stretch with it. It mattered more while the I/O registers were
+still in zero page, where a spurious read could have a side effect -- and
+working through exactly which spurious reads can reach zero page is what led to
+[moving the I/O block out of it](#memory-map).
+
+- **`abs,X`/`abs,Y` page-crossing penalty** -- Table 7-1's "Indexed addressing
+  across page boundary" row: the NMOS 6502 does an *extra read of invalid
+  address* (the un-carried one) where the W65C02S does an *extra read of last
+  instruction byte*. The model did the NMOS thing.
+- **`(zp),Y` page-crossing penalty** -- re-reads the *pointer's high byte in
+  zero page* (`zp+1`), not an instruction byte. Table 7-1's phrase was written
+  for the absolute-indexed modes, where the last address driven happens to be
+  the last instruction byte; in this mode they diverge. This is the only dummy
+  read in the model that lands in zero page, and together with `zp,X`'s dummy
+  read of its un-indexed base it is the reason the I/O block now lives at
+  `$0F00` instead: with the registers out of zero page, neither can reach one.
+- **Taken branches** -- burn one cycle at the *following PC* (two if the target
+  is on another page), never touching the target. The model drove the target
+  address during the branch's last cycle, decoding the target's window a cycle
+  early.
+
+The datasheet covers only the first of those. The other two follow the
+[`w65c02s` Rust crate](https://docs.rs/w65c02s/), whose bus traffic is verified
+against real hardware via the 65test suite -- and which is trustworthy here
+precisely because it agrees with the datasheet exactly on the case the datasheet
+*does* document, and reproduces the `JMP (abs)` sequence inferred from Table 7-1
+byte for byte. Each penalty cycle's actual bus address is now pinned by a test
+that traces addresses, not just final effects.
+
+Remaining simplifications in
 `Cpu6502`/`SimSystem`, to revisit as more of the ISA gets added: no
 interrupts (`IRQ`/`NMI`/`BRK`/`RTI`), no decimal (BCD) mode for `ADC`/`SBC`,
 indexed/indirect addressing only covers `LDA`/`STA` so far (zero-page,X,
@@ -434,7 +560,7 @@ at all yet), no real 65C02 reset sequence (the model's `pc` is just set
 directly rather than fetched from `$FFFC/$FFFD` -- `W65C02Cc65Spec` reads
 that vector out of the binary itself, but doesn't yet make the CPU model
 fetch it the way real hardware would), and `cpuResB` isn't waited on (the
-real POR counter is ~2^20 clk50 ticks, not worth paying in every test).
+real POR counter is ~2^20 clkRef ticks, not worth paying in every test).
 
 ## Firmware (cc65)
 
@@ -447,12 +573,13 @@ mode natively, matching the real chip.
   the single Flash boot page (window 15, `$F000`-`$FFFF`) as long as nothing
   rewrites the page table -- true bank-switched (overlay) targets, and a
   real cl65/C runtime (constructors, BSS/DATA init), are later steps -- this
-  is assembly-only for now. Zero page is deliberately restricted to
-  `$0000`-`$00ED`: `$00EE`/`$00EF` (UART) and `$00F0`-`$00FF` (the Flash
-  bank-override register plus page registers) are real hardware, not
-  general-purpose zero page, so nothing should ever get linked on top of
-  them. `RAM` starts at `$0200`, leaving `$0100`-`$01FF` as the 65C02's own
-  hardware stack page. `ROM` is filled to a full 4K image (`$F000`-`$FFFF`,
+  is assembly-only for now. All of zero page (`$0000`-`$00FF`) is
+  general-purpose now that the I/O block has moved to `$0F00`; what the
+  hardware does reserve is that whole page, which is why `RAM` stops at
+  `$0EFF` instead of running on into window 1. `APP` (`$1000`-`$EFFF`) picks up
+  from there as application program space -- page-table backed, so declared but
+  deliberately not linked into by anything yet. `RAM` starts at `$0200`,
+  leaving `$0100`-`$01FF` as the 65C02's own hardware stack page. `ROM` is filled to a full 4K image (`$F000`-`$FFFF`,
   vectors included) so the linked binary can always be loaded verbatim into
   Flash bank 0, regardless of how little code it actually contains -- every
   program here (largest is the monitor, ~1.2KB) comfortably fits.
@@ -465,6 +592,9 @@ mode natively, matching the real chip.
 - `monitor.s` -- the monitor (see [Monitor](#monitor-v1) below). Lives at the
   top level rather than under `examples/` since it's the actual firmware, not
   a throwaway exercise program.
+- `bootloader.s` + `ufm.cfg` + `bin2mif.py` -- the EPM570 board's UFM boot ROM,
+  linked at `$FC00` with its own vectors and converted to the `.mif` Quartus
+  compiles into the POF. See [Boot](#boot).
 
 Build by hand with (from `firmware/w65c02/`):
 
@@ -481,7 +611,7 @@ sub-component's `Analog` port from a parent also hits a SpinalHDL Verilog
 codegen bug (the read ends up referencing the child's internal port name,
 which isn't in scope at the parent). `W65C02GlueTopSpec` works around both:
 `W65C02GlueTestHarness` exposes plain ports for the bench and ties the real
-`Analog` connection through its own local `Analog` net, and drives `clk50` by
+`Analog` connection through its own local `Analog` net, and drives `clkRef` by
 hand (it's a plain named port, not SpinalSim's synthetic default clock, so
 `dut.clockDomain.forkStimulus` silently drives the wrong thing here).
 
@@ -522,8 +652,8 @@ segment -- has to be RAM since ROM/Flash can't be self-modified) and calls
 monitors have done this since the Apple 1/KIM-1 days), not a hack specific to
 this board.
 
-**Zero-page usage** (within `w65c02.cfg`'s `$0000`-`$00ED` general-purpose
-range): `STR_PTR` (2 bytes, argument to `print_string`), `ARG_ADDR` (2 bytes,
+**Zero-page usage** (all of `$0000`-`$00FF` is general-purpose):
+`STR_PTR` (2 bytes, argument to `print_string`), `ARG_ADDR` (2 bytes,
 the parsed address argument -- also the base for `(ARG_ADDR),Y`
 dereferencing in `M`/`D`), and eight one-byte scratch cells for
 parsing/decimal-printing. The command-line buffer itself (`LINE_BUF`, 40
@@ -585,7 +715,7 @@ this ever needs touching again:
   (only window 15 is Flash by default at all, and it's bank 0, not bank 2
   or 5), and no *fixed* window convention would reach them robustly either,
   since any window can get remapped away later by other firmware. Solved
-  with hardware: the Flash bank-override register at `$00F0` (see
+  with hardware: the Flash bank-override register at `$0F02` (see
   [Memory map](#memory-map)) lets `E` reach both fixed banks -- and the
   actual erase target -- through window 1 alone, without ever rewriting
   window 1's *real* page-table entry more than once each way (saved at the
@@ -615,6 +745,72 @@ this ever needs touching again:
 sequence, only writes that change its content do -- so they just use
 ordinary page-table writes through scratch windows 1/2 (`C`) or window 2
 alongside whichever window is being shadowed (`S`).
+
+## Boot
+
+On the EPM570 board the CPU's reset vector comes out of the CPLD itself. While
+`$0F03` bit 0 is set -- its power-up state -- reads of `$FC00`-`$FFFF` are served
+from the **UFM boot ROM** (1KB, compiled into the POF from `bootloader.mif`)
+instead of whatever window 15 maps to, so a board with completely blank Flash
+still boots. The overlay sits *above* the page table: it consumes no page-table
+entry and leaves the default map untouched. Writes into the window are dropped
+while it is active.
+
+`firmware/w65c02/bootloader.s` (144 bytes of the 1KB) then decides what happens:
+
+1. **Listen ~130ms for the host** to ask for the loader by sending `L`. This is
+   the recovery path, and it is why a blank-Flash check alone isn't enough: a
+   board whose Flash contains a valid-but-broken image can still be rescued.
+2. **Otherwise check Flash bank 0 for a reset vector**, read through window 1 at
+   `$1FFC`/`$1FFD` -- not `$FFFC`, which the overlay is currently shadowing.
+   Both bytes `$FF` means an erased chip with nothing to boot, so it falls into
+   the loader anyway.
+3. **Hand over**: patch a trampoline in window 0 (always SRAM) with whichever
+   vector won, clear the overlay, and jump. The trampoline has to live outside
+   `$FC00`-`$FFFF`, because clearing the overlay pulls the instruction stream out
+   from under anything still executing there.
+
+The loader itself acknowledges with `K` and then takes `PAGES * 256` raw bytes --
+deliberately the artifact the build already produces, since `w65c02.cfg` links
+every program as a full 4096-byte image padded to `$FFFF`. That means a loaded
+program lands in the **boot page** (window 15), exactly where a Flash-resident
+one would, so the two paths share one link layout. A program too big for 4K is
+the case `APP` exists for: the loader would have to fill several banks and map
+the windows to match, which is a change to `bootloader.s` rather than to the
+hardware. They arrive through
+window 1 pointed at SRAM bank 15 (spare in the default map), not through window
+15 directly, because the overlay would otherwise swallow the top 1KB of the image
+including its vectors. Then window 15 is repointed at that bank and the same
+handover runs.
+
+Reading the UFM is the one access whose latency isn't a fixed number of ticks:
+it is a serial block on its own oscillator, so a 16-bit word read takes ~3.2us at
+the 5MHz oscillator setting -- ~200 reference ticks, and not a deterministic
+count. So `Phi2Gen` holds PHI2 HIGH for a boot-ROM read until `ufmReady` comes
+back and only then runs its `ufmTailTicks` tDSR tail. That is legal because the
+W65C02S is fully static, with no maximum PHI2 high time; it is the same mechanism
+as the Flash stretch, handshaked instead of counted. `UfmBootRom` does one word
+read per byte fetched -- the word cache that would have halved that cost was ~25
+LEs the device didn't have.
+
+`W65C02BootSpec` runs the real assembled binary through `Cpu6502` against the
+real glue logic with that latency modelled, and covers all three things that can
+go wrong: handing over to a Flash image placed *inside* the overlay window (so
+reaching it proves the overlay really cleared), the full blank-Flash -> load ->
+map -> handover path, and -- streaming bytes back-to-back at 115200 with the real
+~3.2us-per-word latency -- the receive loop's ~42us-against-87us margin, which
+would show up as dropped bytes if it were wrong.
+
+Build the ROM image with:
+
+```
+cd firmware/w65c02
+cl65 -t none -C ufm.cfg --cpu 65C02 -o bootloader.bin bootloader.s
+python3 bin2mif.py bootloader.bin ../../boards/epm570t100c5/bootloader.mif
+```
+
+`PAGES` and `LISTEN` are overridable via `ca65 -D` (that is how the boot spec
+keeps a simulated boot down to seconds); the hardware build uses the defaults.
 
 ## Bootstrap (Flash provisioning)
 
@@ -699,7 +895,7 @@ analogous timing gap: `checkByte`'s decision depends on a 4096-entry
 *asynchronous* ROM read (`romMem.readAsync(byteIndex)`, a genuinely deep
 combinational mux), and `programData` drives that same read's result
 straight through to `cpuD` during a write. Both failed real Quartus timing
-analysis under the default single-clk50-period assumption (-0.811ns, then
+analysis under the default single-clkRef-period assumption (-0.811ns, then
 -0.108ns after a first fix) before being resolved the same two ways the main
 design's own gaps were: giving `checkByte` real settling time (waiting a
 full `busCycleTicks`, mirroring how bus-cycle states already treat the
@@ -712,6 +908,17 @@ As with the main design, this Quartus run validates only the FPGA's own
 internal timing -- the real ~70-120ns JEDEC bus-cycle hold times are
 protocol-level and validated instead by `SimMemory`'s AC-timing enforcement
 in `BootstrapTopSpec`.
+
+## CPU_RDY
+
+`RDY` is bidirectional on the W65C02S -- the CPU pulls it low itself while
+executing `WAI` -- so the design has **no `cpuRdy` port at all**. Driving it
+push-pull (as it used to) meant the CPU and the CPLD would fight over the net the
+first time firmware executed a `WAI`. On the EPM570 board the pin is reserved as
+a tri-stated input (`RESERVE_PIN` in the `.qsf`) and R11 (10K to 3V3) holds it
+high. MAX II has no per-pin open-drain assignment, so if the CPLD ever needs to
+*stall* the CPU rather than just not obstruct it, that means a tri-state output
+in the HDL plus `AUTO_OPEN_DRAIN_PINS` -- not a pin setting.
 
 ## Open items
 
@@ -745,7 +952,7 @@ in `BootstrapTopSpec`.
 - **Tick-count timing budget accounts for the CPU/SRAM/Flash datasheets and
   now has a real (if placeholder) number for FPGA-internal decode delay** --
   Quartus reports the worst combinational path (`cpuA` -> `PageTable` ->
-  `cpuD`) at ~16.5ns worst-case slow-85C, comfortably inside a clk50 tick, but
+  `cpuD`) at ~16.5ns worst-case slow-85C, comfortably inside a clkRef tick, but
   board trace delay is still an unmeasured placeholder (2ns max/0.5ns min in
   `w65c02_glue.sdc`) -- revisit once a real PCB layout exists.
 - **`OE#`/`WE#` are gated by the whole HIGH phase**, not a sub-pulse within
@@ -759,7 +966,15 @@ in `BootstrapTopSpec`.
 - **No external reset input** exists on the netlist yet; `CPU_RESB` comes only
   from the FPGA's internal power-on counter.
 - **Device speed grade / temperature suffix** for the Quartus `DEVICE`
-  assignment -- neither netlist gives a `C8G`/`I7G`/etc. suffix, just
-  `10M02SCE144` / `10M04SCE144`, so both `.qsf`s use a `C8G` placeholder. The
-  timing numbers quoted above are only as good as that guess, and the 10M04
-  fit's +0.742ns setup margin has the least room to absorb being wrong.
+  assignment -- neither MAX 10 netlist gives a `C8G`/`I7G`/etc. suffix, just
+  `10M02SCE144` / `10M04SCE144`, so both those `.qsf`s use a `C8G` placeholder.
+  The EPM570 board has no such guess: its `.qsf` targets the C5, the slowest
+  grade, which is also the only one obtainable (its netlist BOM still lists the
+  C3 -- that needs reconciling).
+- **The `altufm_parallel` blackbox wiring in `UfmBootRom.scala` is unproven.**
+  It follows the megafunction's documented interface and Quartus elaborates it
+  (UFM 1/1, and it models the oscillator at 5.5MHz, confirming the 5MHz setting
+  took), but Verilator can't run it -- the simulation uses `SimUfmWordPort`
+  instead. What the boot tests prove is the CPU-visible protocol and the
+  firmware, not that blackbox. Validating it needs Quartus's own simulation
+  models or real hardware.

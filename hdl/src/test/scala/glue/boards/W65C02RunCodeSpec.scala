@@ -12,7 +12,7 @@ import spinal.core.sim._
 //   $8000  A9 42        LDA #$42
 //   $8002  8D 00 10     STA $1000       ; window 1 is still {SRAM, bank 1} here
 //   $8005  A9 19        LDA #$19        ; {SRAM, bank 25} -- see PageTable's entry format
-//   $8007  8D F1 00     STA $00F1       ; re-point window 1's page register at bank 25
+//   $8007  8D 11 0F     STA $0F11       ; re-point window 1's page register at bank 25
 //   $800A  AD 00 10     LDA $1000       ; now reads from SRAM bank 25, not bank 1
 //   $800D  8D 01 10     STA $1001       ; write it back out, still under the bank-25 mapping
 //   $8010  4C 10 80     JMP $8010       ; spin (no HALT on a 6502 -- this is the "done" marker)
@@ -22,7 +22,7 @@ object BankSwitchProgram {
     0xA9, 0x42, // LDA #$42
     0x8D, 0x00, 0x10, // STA $1000
     0xA9, 0x19, // LDA #$19
-    0x8D, 0xF1, 0x00, // STA $00F1
+    0x8D, 0x11, 0x0F, // STA $0F11
     0xAD, 0x00, 0x10, // LDA $1000
     0x8D, 0x01, 0x10, // STA $1001
     0x4C, 0x10, 0x80 // JMP $8010

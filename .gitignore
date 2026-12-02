@@ -30,6 +30,9 @@ sim_workspace/
 firmware/**/*.o
 firmware/**/*.bin
 firmware/**/*.map
+# The UFM boot ROM image: generated from firmware/w65c02/bootloader.s by bin2mif.py (see the
+# README's Boot section), same as the generated Verilog above -- rebuilt, not committed.
+boards/**/bootloader.mif
 
 # IDE
 .idea/

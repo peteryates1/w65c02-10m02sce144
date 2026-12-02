@@ -9,9 +9,10 @@ import spinal.core._
 //
 // Shared by W65C02GlueTopSpec (direct bus-decode checks) and W65C02RunCodeSpec (a full
 // Cpu6502 model running real instructions against it).
-class W65C02GlueTestHarness extends Component {
+class W65C02GlueTestHarness(cfg: BoardConfig = W65C02GlueTestHarness.defaultCfg)
+    extends Component {
   val io = new Bundle {
-    val clk50   = in  Bool()
+    val clkRef  = in  Bool()
     val cpuA    = in  Bits (16 bits)
     val cpuRwb  = in  Bool()
     val cpuSync = in  Bool()
@@ -26,7 +27,6 @@ class W65C02GlueTestHarness extends Component {
     val cpuBe   = out Bool()
     val cpuPhi2 = out Bool()
     val cpuResB = out Bool()
-    val cpuRdy  = out Bool()
     val cpuIrqB = out Bool()
     val cpuNmiB = out Bool()
     val cpuSob  = out Bool()
@@ -43,8 +43,8 @@ class W65C02GlueTestHarness extends Component {
     val cts = out Bool()
   }
 
-  val dut = new W65C02GlueTop
-  dut.io.clk50   := io.clk50
+  val dut = new W65C02GlueTop(cfg)
+  dut.io.clkRef  := io.clkRef
   dut.io.cpuA    := io.cpuA
   dut.io.cpuRwb  := io.cpuRwb
   dut.io.cpuSync := io.cpuSync
@@ -66,7 +66,6 @@ class W65C02GlueTestHarness extends Component {
   io.cpuBe   := dut.io.cpuBe
   io.cpuPhi2 := dut.io.cpuPhi2
   io.cpuResB := dut.io.cpuResB
-  io.cpuRdy  := dut.io.cpuRdy
   io.cpuIrqB := dut.io.cpuIrqB
   io.cpuNmiB := dut.io.cpuNmiB
   io.cpuSob  := dut.io.cpuSob
@@ -79,4 +78,30 @@ class W65C02GlueTestHarness extends Component {
 
   io.txd := dut.io.txd
   io.cts := dut.io.cts
+}
+
+object W65C02GlueTestHarness {
+  // 62.5MHz, not the board's 60MHz, because SimSystem drives the clock with a 16ns period:
+  // sleep() takes whole nanoseconds, so 16.667ns isn't expressible, and 16ns is the integer
+  // period on the pessimistic side (see SimSystem.startClock for why that direction matters).
+  // This has to agree with that period or UartCtrl's baud divider -- which SpinalHDL derives
+  // from the declared ClockDomain frequency -- would be computed for a clock the simulation
+  // isn't actually running, putting the DUT's bit rate ~4% off what UartBridge expects. At
+  // 62.5MHz the divider lands on 114890 baud, 0.27% from 115200; the hardware's 60MHz build
+  // lands on 115385, 0.16% the other way.
+  val simRefFreq = 62.5 MHz
+
+  // The Phi2Gen tick counts of the real board, with no boot ROM -- which is exactly how the
+  // hardware behaves once bootloader.s has cleared the overlay, and so the right default for
+  // every spec that is about the glue logic rather than about booting. With the overlay out of
+  // the picture, a spec's firmware keeps its reset vector and its $FC00-$FFFF reads in
+  // Flash/SRAM where they have always been.
+  def defaultCfg: BoardConfig =
+    BoardConfig(simRefFreq, lowTicks = 4, highTicksFast = 4, highTicksSlow = 6)
+
+  // Same board, with the boot overlay present and the UFM backed by `words` -- see
+  // W65C02BootSpec. `latencyTicks` models the real serial-read latency rather than wishing it
+  // away: the whole question the boot test answers is whether the firmware copes with it.
+  def bootCfg(words: Seq[Int], latencyTicks: Int = 192): BoardConfig =
+    defaultCfg.copy(bootRomPort = Some(() => new glue.SimUfmWordPort(words, latencyTicks)))
 }

@@ -9,7 +9,7 @@ package glue.sim
 //
 // AC timing IS enforced (not just modeled functionally): read()/write() take the real elapsed
 // simulation time (ns) that CE#/OE#/WE# were actually asserted for -- see SimSystem, which
-// measures this from the DUT's own generated PHI2, not from clk50 tick counts -- and assert it
+// measures this from the DUT's own generated PHI2, not from clkRef tick counts -- and assert it
 // met the selected chip's real datasheet access/cycle time. This is what actually validates
 // Phi2Gen's tick budget against the real chips, rather than just trusting it: if that budget
 // were ever cut below what the datasheets require, these assertions would fail rather than the

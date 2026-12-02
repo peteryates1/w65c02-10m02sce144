@@ -216,4 +216,184 @@ class Cpu6502Spec extends AnyFunSuite {
     runCycles(cpuTya, memTya, 2)
     assert(cpuTya.a == 0x42)
   }
+
+  // BRA/STZ were added to the model because bootloader.s had been contorted to avoid them (JMPs
+  // where a branch reads better, LDA #$00/STA where STZ would do). Cycle counts are the point of
+  // these tests, not just the side effects: SimMemory's AC-timing enforcement counts real
+  // nanoseconds per bus cycle, so an opcode modelled with the wrong number of cycles would
+  // quietly invalidate the timing budget it validates.
+
+  test("BRA: always branches, 3 cycles within a page and 4 across one") {
+    val mem = newMem()
+    mem(0x0810) = 0x80; mem(0x0811) = 0x04 // BRA +4 -> $0816, same page
+    val cpu = new Cpu6502(startPc = 0x0810)
+    runCycles(cpu, mem, 2)
+    assert(cpu.pc == 0x0812, "after 2 cycles only the opcode and offset should have been fetched")
+    runCycles(cpu, mem, 1)
+    assert(cpu.pc == 0x0816, s"BRA should reach the target on its 3rd cycle, got 0x${cpu.pc.toHexString}")
+
+    // The penalty cycle depends on the page of the PC *after the operand fetch*, not the page the
+    // instruction itself started in -- so $08FE+2 = $0900 branching to $0904 is NOT a crossing
+    // (both in page $09) and takes 3 cycles. $08F0+2 = $08F2 branching to $0932 is.
+    val mem2 = newMem()
+    mem2(0x08F0) = 0x80; mem2(0x08F1) = 0x40 // BRA +$40 -> $0932, page $08 -> $09
+    val cpu2 = new Cpu6502(startPc = 0x08F0)
+    runCycles(cpu2, mem2, 3)
+    assert(cpu2.pc != 0x0932, "a page-crossing BRA must not have landed yet after 3 cycles")
+    runCycles(cpu2, mem2, 1)
+    assert(cpu2.pc == 0x0932, s"page-crossing BRA should land on its 4th cycle, got 0x${cpu2.pc.toHexString}")
+  }
+
+  test("BRA: backwards offsets are taken as signed") {
+    val mem = newMem()
+    mem(0x0900) = 0x80; mem(0x0901) = 0xFC // BRA -4 -> $08FE
+    val cpu = new Cpu6502(startPc = 0x0900)
+    runCycles(cpu, mem, 4) // crosses back into the previous page, so 4 cycles
+    assert(cpu.pc == 0x08FE, s"BRA -4 from $$0900 should reach $$08FE, got 0x${cpu.pc.toHexString}")
+  }
+
+  test("STZ zp/abs: writes zero in 3 and 4 cycles, touching no register") {
+    val mem = newMem()
+    mem(0x00ED) = 0xAA
+    mem(0x1234) = 0xBB
+    mem(0x0800) = 0x64; mem(0x0801) = 0xED // STZ $ED
+    mem(0x0802) = 0x9C; mem(0x0803) = 0x34; mem(0x0804) = 0x12 // STZ $1234
+
+    val cpu = new Cpu6502(startPc = 0x0800)
+    cpu.a = 0x5A; cpu.x = 0x11; cpu.y = 0x22
+
+    runCycles(cpu, mem, 2)
+    assert(mem(0x00ED) == 0xAA, "STZ zp must not have written before its 3rd cycle")
+    runCycles(cpu, mem, 1)
+    assert(mem(0x00ED) == 0x00, "STZ zp should have written zero on its 3rd cycle")
+
+    runCycles(cpu, mem, 3)
+    assert(mem(0x1234) == 0xBB, "STZ abs must not have written before its 4th cycle")
+    runCycles(cpu, mem, 1)
+    assert(mem(0x1234) == 0x00, "STZ abs should have written zero on its 4th cycle")
+
+    assert(cpu.a == 0x5A && cpu.x == 0x11 && cpu.y == 0x22, "STZ must not disturb any register")
+    assert(!cpu.zero && !cpu.negative, "STZ sets no flags (unlike LDA #$00/STA)")
+  }
+
+  test("STZ zp,X / abs,X: indexed, 4 and 5 cycles, and zp,X wraps inside page zero") {
+    val mem = newMem()
+    mem(0x0010) = 0xAA // $F0 + X($20) wraps to $10, it must not touch $0110
+    mem(0x0110) = 0xBB
+    mem(0x20FF) = 0xCC // $2000 + X($FF): crosses into the next page
+    mem(0x0800) = 0x74; mem(0x0801) = 0xF0 // STZ $F0,X
+    val cpu = new Cpu6502(startPc = 0x0800)
+    cpu.x = 0x20
+    runCycles(cpu, mem, 3)
+    assert(mem(0x0010) == 0xAA, "STZ zp,X must not have written before its 4th cycle")
+    runCycles(cpu, mem, 1)
+    assert(mem(0x0010) == 0x00, "STZ zp,X should wrap within page zero and write $0010")
+    assert(mem(0x0110) == 0xBB, "STZ zp,X must not escape page zero")
+
+    val mem2 = newMem()
+    mem2(0x20FF) = 0xCC
+    mem2(0x0800) = 0x9E; mem2(0x0801) = 0x00; mem2(0x0802) = 0x20 // STZ $2000,X
+    val cpu2 = new Cpu6502(startPc = 0x0800)
+    cpu2.x = 0xFF
+    runCycles(cpu2, mem2, 4)
+    assert(mem2(0x20FF) == 0xCC, "STZ abs,X must not have written before its 5th cycle")
+    runCycles(cpu2, mem2, 1)
+    assert(mem2(0x20FF) == 0x00, "STZ abs,X should have written zero on its 5th cycle")
+  }
+
+  /** Drives `cycles` bus cycles, returning (address, isWrite) for each -- so a test can pin
+    * which addresses a dummy/penalty cycle actually touches, not just the final effect. */
+  private def traceCycles(cpu: Cpu6502, mem: Array[Int], cycles: Int): Seq[(Int, Boolean)] =
+    (0 until cycles).map { _ =>
+      val bus = cpu.nextBusCycle()
+      if (bus.isWrite) { mem(bus.addr & 0xFFFF) = bus.writeData & 0xFF; cpu.completeBusCycle(0) }
+      else cpu.completeBusCycle(mem(bus.addr & 0xFFFF))
+      (bus.addr & 0xFFFF, bus.isWrite)
+    }
+
+  // Per Table 7-1 of the W65C02S datasheet the penalty cycle reads the LAST INSTRUCTION BYTE,
+  // where an NMOS 6502 reads the un-carried ("invalid") address. On this board that is the
+  // difference between an inert code-stream read and a read that could land on a zero-page I/O
+  // hole and consume a UART byte, so it is worth pinning rather than leaving to a comment.
+  test("abs,X page-crossing penalty cycle re-reads the last instruction byte, not $20FF") {
+    val mem = newMem()
+    mem(0x0800) = 0xBD; mem(0x0801) = 0xFF; mem(0x0802) = 0x20 // LDA $20FF,X
+    mem(0x20FF) = 0xDE // the un-carried address an NMOS part would have read
+    mem(0x2100) = 0x5A // the real target, with X = 1
+    val cpu = new Cpu6502(startPc = 0x0800)
+    cpu.x = 0x01
+
+    val addrs = traceCycles(cpu, mem, 5).map(_._1)
+    assert(addrs == Seq(0x0800, 0x0801, 0x0802, 0x0802, 0x2100),
+      s"expected the penalty cycle at $$0802 (the AAH operand), got ${addrs.map(a => f"$$$a%04X")}")
+    assert(cpu.a == 0x5A, "and the real read must still land on the carried address")
+  }
+
+  // Unlike abs,X, this mode's penalty cycle re-reads the POINTER's high byte in zero page, not
+  // an instruction byte -- the only dummy read in the model that lands in the I/O-hole page. No
+  // legitimate pointer placement makes it hit a side-effecting register under the current map
+  // (see fetchOperandIndY), but it is the one address worth pinning, since that would change if
+  // the map did.
+  test("(zp),Y page-crossing penalty cycle re-reads the pointer's high byte in zero page") {
+    val mem = newMem()
+    mem(0x0800) = 0xB1; mem(0x0801) = 0x10 // LDA ($10),Y
+    mem(0x0010) = 0xFF; mem(0x0011) = 0x20 // pointer -> $20FF
+    mem(0x2100) = 0xA5
+    val cpu = new Cpu6502(startPc = 0x0800)
+    cpu.y = 0x01
+
+    val addrs = traceCycles(cpu, mem, 6).map(_._1)
+    assert(addrs == Seq(0x0800, 0x0801, 0x0010, 0x0011, 0x0011, 0x2100),
+      s"expected the penalty cycle at $$0011 (the pointer high byte), got ${addrs.map(a => f"$$$a%04X")}")
+    assert(cpu.a == 0xA5)
+  }
+
+  // The branch's dummy cycles must not touch the target: this model used to drive the target
+  // address during the branch's last cycle, which on this board would decode the target's window
+  // (and so its chip-select and PHI2 stretch) a cycle before real hardware does.
+  test("a taken branch's dummy cycles read the following PC, never the target") {
+    val mem = newMem()
+    mem(0x0800) = 0x80; mem(0x0801) = 0x04 // BRA +4 -> $0806
+    mem(0x0806) = 0xEA // NOP sitting at the target
+    val cpu = new Cpu6502(startPc = 0x0800)
+    val addrs = traceCycles(cpu, mem, 4).map(_._1)
+    assert(addrs == Seq(0x0800, 0x0801, 0x0802, 0x0806),
+      s"expected one dummy read at $$0802 then the target's own opcode fetch, got " +
+        s"${addrs.map(a => f"$$$a%04X")}")
+
+    // Page-crossing: a second dummy read, at the same following-PC address.
+    val mem2 = newMem()
+    mem2(0x08F0) = 0x80; mem2(0x08F1) = 0x40 // BRA +$40 -> $0932
+    mem2(0x0932) = 0xEA
+    val cpu2 = new Cpu6502(startPc = 0x08F0)
+    val addrs2 = traceCycles(cpu2, mem2, 5).map(_._1)
+    assert(addrs2 == Seq(0x08F0, 0x08F1, 0x08F2, 0x08F2, 0x0932),
+      s"expected two dummy reads at $$08F2, got ${addrs2.map(a => f"$$$a%04X")}")
+  }
+
+  test("JMP (abs): 6 cycles, and the pointer's page increments across $xxFF") {
+    val mem = newMem()
+    mem(0x0800) = 0x6C; mem(0x0801) = 0x34; mem(0x0802) = 0x12 // JMP ($1234)
+    mem(0x1234) = 0x78; mem(0x1235) = 0x56 // -> $5678
+    val cpu = new Cpu6502(startPc = 0x0800)
+    val addrs = traceCycles(cpu, mem, 5).map(_._1)
+    assert(cpu.pc != 0x5678, "JMP (abs) must not have jumped after only 5 cycles on a 65C02")
+    traceCycles(cpu, mem, 1)
+    assert(cpu.pc == 0x5678, s"JMP (abs) should jump on its 6th cycle, got 0x${cpu.pc.toHexString}")
+    assert(addrs == Seq(0x0800, 0x0801, 0x0802, 0x0802, 0x1234),
+      s"unexpected bus sequence: ${addrs.map(a => f"$$$a%04X")}")
+
+    // The NMOS bug: with the operand at $12FF the high byte came from $1200. The W65C02S reads
+    // $1300 instead, which is the whole reason for the sixth cycle (datasheet Table 7-1).
+    val mem2 = newMem()
+    mem2(0x0800) = 0x6C; mem2(0x0801) = 0xFF; mem2(0x0802) = 0x12 // JMP ($12FF)
+    mem2(0x12FF) = 0x78
+    mem2(0x1200) = 0xAA // what an NMOS 6502 would have taken as the high byte
+    mem2(0x1300) = 0x56 // what the W65C02S takes
+    val cpu2 = new Cpu6502(startPc = 0x0800)
+    runCycles(cpu2, mem2, 6)
+    assert(cpu2.pc == 0x5678,
+      s"the pointer's page must increment: expected $$5678, got 0x${cpu2.pc.toHexString} " +
+        "($$AA78 would mean the NMOS page-wrap bug)")
+  }
 }

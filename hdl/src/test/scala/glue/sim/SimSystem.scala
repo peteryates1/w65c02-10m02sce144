@@ -6,7 +6,7 @@ import spinal.core.sim._
 
 // Drives a Cpu6502 model against a real W65C02GlueTop (via W65C02GlueTestHarness), one PHI2
 // cycle at a time: presents the CPU's next address/R-W right as a new LOW phase starts, waits
-// for the DUT's own generated PHI2 to go HIGH (the access window -- however many clk50 ticks
+// for the DUT's own generated PHI2 to go HIGH (the access window -- however many clkRef ticks
 // that takes, fast or stretched, is entirely the DUT's call), resolves the read/write against
 // SimMemory (or leaves the bus alone for the DUT to drive itself, on an I/O-hole read), then
 // feeds the result back into the CPU model once PHI2 falls again.
@@ -20,20 +20,29 @@ import spinal.core.sim._
 // FLASH_CE# both being asserted at once. This is what validates Phi2Gen's tick budget and basic
 // bus safety against the real chips, not just the decode logic.
 //
-// Deliberately does NOT wait for cpuResB to release (the real POR counter is ~2^20 clk50 ticks,
+// Deliberately does NOT wait for cpuResB to release (the real POR counter is ~2^20 clkRef ticks,
 // not worth paying in every test) -- this exercises instruction/decode/paging behavior, not the
 // reset-timing sequence itself, so the model just starts driving cycles immediately.
 class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
 
-  // period must be the REAL clk50 period (20ns, 50MHz) -- simTime() is in real simulated ns
-  // (the generated Verilog is `timescale 1ns/1ps), and SimMemory's access-time checks are only
-  // meaningful if the ticks they're counted in actually correspond to real nanoseconds.
-  def startClock(period: Long = 20): Unit = {
-    dut.io.clk50 #= false
+  // The period has to be real nanoseconds -- simTime() is in real simulated ns (the generated
+  // Verilog is `timescale 1ns/1ps), and SimMemory's access-time checks are only meaningful if the
+  // ticks they're counted in correspond to real nanoseconds.
+  //
+  // 16 rather than the board's actual 16.667ns (60MHz): sleep() takes whole time units, and 1ns
+  // is the timescale's unit, so 16.667 isn't expressible without moving the entire simulation
+  // (every sleep() in every spec, plus UartBridge's bit periods) to picoseconds. 16ns is the
+  // integer period on the PESSIMISTIC side -- 62.5MHz, shorter phases than the real board gets
+  // (64ns/96ns against 66.7ns/100ns) -- so SimMemory enforcing the unmodified datasheet 10ns/70ns
+  // access times against these tighter windows means a pass here implies a pass at 60MHz, rather
+  // than the other way round. Rounding up to 17ns would have made the sim 2% optimistic, which is
+  // the one direction that can hide a real violation.
+  def startClock(period: Long = 16): Unit = {
+    dut.io.clkRef #= false
     fork {
       while (true) {
         sleep(period / 2)
-        dut.io.clk50 #= !dut.io.clk50.toBoolean
+        dut.io.clkRef #= !dut.io.clkRef.toBoolean
       }
     }
   }
@@ -104,15 +113,26 @@ class SimSystem(dut: W65C02GlueTestHarness, cpu: Cpu6502, mem: SimMemory) {
       dut.io.busDrive #= false
     }
 
-    // For an I/O-hole read, the DUT only drives cpuD while accessWindow (PHI2 high) is
-    // asserted -- sample it NOW, not after waitPhi2Level(false) below, or PHI2 will have
-    // already fallen, the DUT's drive will have already released, and the Analog net will have
-    // reverted to undriven (reads back as 0 in Verilator, not the value that was actually
-    // driven). Discovered by W65C02UartSpec's RX test reading back 0x00 instead of the byte
-    // that dbgIoHoleReadData/dbgUartRxData confirmed was correctly latched.
-    val ioHoleReadValue = if (!cycle.isWrite && chip.isEmpty) dut.io.busRead.toInt else 0
+    // For a read the DUT answers itself, cpuD is only driven while accessWindow (PHI2 high) is
+    // asserted, so it has to be sampled before PHI2 falls -- afterwards the drive has released
+    // and the Analog net reads back as 0 in Verilator rather than the value that was actually
+    // driven. (Discovered by W65C02UartSpec's RX test reading back 0x00 instead of the byte that
+    // dbgIoHoleReadData/dbgUartRxData confirmed was correctly latched.)
+    //
+    // It also can't just be sampled once at the START of the window: a boot-ROM read is answered
+    // microseconds later, which is the whole reason Phi2Gen holds PHI2 high for it (see
+    // UfmBootRom), so an early sample catches 0 every time -- which is exactly how
+    // W65C02BootSpec first failed, with the CPU fetching 0x00 from $FC00. So keep re-sampling
+    // for as long as the window is open and use the last value seen while it still was. The step
+    // is coarse on purpose: anything the DUT drives has been stable since at least ufmTailTicks
+    // before PHI2 falls, and polling every simulated nanosecond across a multi-microsecond
+    // stretched window would cost hundreds of thousands of callbacks per cycle.
+    var ioHoleReadValue = 0
+    while (dut.io.cpuPhi2.toBoolean) {
+      if (!cycle.isWrite && chip.isEmpty) ioHoleReadValue = dut.io.busRead.toInt
+      sleep(8)
+    }
 
-    waitPhi2Level(false) // HIGH -> LOW: end of the access window
     val elapsedNs = (simTime() - highStart).toDouble
     dut.io.busDrive #= false
 

@@ -17,7 +17,7 @@ set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVCMOS"
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED WITH WEAK PULL-UP"
 
 # ---- 50MHz reference clock (single-ended on the CLK0n leg -- CLK0p is unused/unconnected) ----
-set_location_assignment PIN_25 -to clk50
+set_location_assignment PIN_25 -to clkRef
 
 # ---- 65C02 address bus (CPU_A0-15) ----
 set_location_assignment PIN_68 -to cpuA[0]
@@ -55,7 +55,11 @@ set_location_assignment PIN_77 -to cpuVpb
 set_location_assignment PIN_81 -to cpuBe
 set_location_assignment PIN_80 -to cpuPhi2
 set_location_assignment PIN_78 -to cpuResB
+# CPU_RDY is bidirectional on the W65C02S (the CPU pulls it low during WAI), so the design
+# has no cpuRdy port -- the pin is reserved tri-stated instead. These boards have no pull-up
+# fitted on the net, unlike the EPM570 board's R11.
 set_location_assignment PIN_76 -to cpuRdy
+set_instance_assignment -name RESERVE_PIN "AS INPUT TRI-STATED" -to cpuRdy
 set_location_assignment PIN_75 -to cpuIrqB
 set_location_assignment PIN_70 -to cpuNmiB
 set_location_assignment PIN_79 -to cpuSob
@@ -76,8 +80,13 @@ set_location_assignment PIN_95 -to page[5]
 set_location_assignment PIN_94 -to page[6]
 
 # ---- USB-UART (CH340E, U5) ----
-set_location_assignment PIN_140 -to rxd
-set_location_assignment PIN_141 -to txd
+# rxd/txd are CROSSED relative to the net names: the netlist labels these nets from the
+# CH340E's point of view, so net TXD is the CH340's TXD *output* and has to drive our rxd
+# input, while net RXD is its input and has to be driven by our txd. Name-matching them put
+# two outputs on net TXD and left net RXD undriven -- the same class of mistake as the
+# RTS#/CTS# swap fixed in 3a9e311.
+set_location_assignment PIN_141 -to rxd
+set_location_assignment PIN_140 -to txd
 set_location_assignment PIN_3 -to cts
 set_location_assignment PIN_4 -to rts
 

@@ -4,22 +4,29 @@ import org.scalatest.funsuite.AnyFunSuite
 import spinal.core.sim._
 
 // Register-level and serial-waveform-level checks for the real UART (UartCtrl-based, replacing
-// the old $00EE/$00EF stub). Doesn't use SimSystem/Cpu6502 -- these poke the bus directly, the
+// the old $0F00/$0F01 stub). Doesn't use SimSystem/Cpu6502 -- these poke the bus directly, the
 // same way W65C02GlueTopSpec does, since there's no CPU-side instruction sequencing to exercise
 // here, just the memory-mapped register interface and the actual bits on rxd/txd.
 class W65C02UartSpec extends AnyFunSuite {
 
-  // Matches UartCtrl's actual bit period at 50MHz/115200 baud, 8 samples/bit (the library's
-  // default UartCtrlGenerics): clockDivider = floor(50_000_000 / 115200 / 8) - 1 = 53, so each
-  // of the 8 samples/bit takes (53+1) clk50 ticks -- see W65C02GlueTop's UART section.
-  private val bitPeriodNs = 54 * 8 * 20.0
+  // Matches UartCtrl's actual bit period for the simulated clock, 115200 baud, 8 samples/bit
+  // (the library's default UartCtrlGenerics). SpinalHDL derives the divider from the declared
+  // ClockDomain frequency as round(freq / baud / samplePerBit) - 1, and a sampling tick takes
+  // (divider + 1) clkRef ticks -- see W65C02GlueTop's UART section.
+  //
+  // At W65C02GlueTestHarness.simRefFreq (62.5MHz, which is what SimSystem's 16ns period actually
+  // runs -- see the note there): round(62_500_000 / 115200 / 8) - 1 = 67, so a bit is
+  // 8 * 68 clkRef ticks. The hardware's 60MHz build gets divider 64 instead; both land within
+  // 0.3% of 115200.
+  private val clockPeriodNs = 16L
+  private val bitPeriodNs   = 68 * 8 * clockPeriodNs.toDouble
 
-  private def startClock(dut: W65C02GlueTestHarness, period: Long = 20): Unit = {
-    dut.io.clk50 #= false
+  private def startClock(dut: W65C02GlueTestHarness, period: Long = clockPeriodNs): Unit = {
+    dut.io.clkRef #= false
     fork {
       while (true) {
         sleep(period / 2)
-        dut.io.clk50 #= !dut.io.clk50.toBoolean
+        dut.io.clkRef #= !dut.io.clkRef.toBoolean
       }
     }
   }
@@ -40,9 +47,9 @@ class W65C02UartSpec extends AnyFunSuite {
   // Samples busRead WHILE the access window (PHI2 high) is still asserted, not after: for an
   // I/O-hole read the DUT only drives cpuD during that window, and reverts to undriven the
   // instant PHI2 falls -- an Analog net read back afterward comes back as 0 in Verilator, not
-  // the value that was actually driven a moment earlier. (Waiting a fixed number of clk50 ticks
+  // the value that was actually driven a moment earlier. (Waiting a fixed number of clkRef ticks
   // instead of aligning to PHI2's own edges doesn't reliably land inside the window either,
-  // since that window is only 4-6 clk50 ticks wide and free-running relative to when this is
+  // since that window is only 4-6 clkRef ticks wide and free-running relative to when this is
   // called -- this is exactly the bug that made the RX test below intermittently read back 0x00.)
   private def busAccess(dut: W65C02GlueTestHarness, addr: Int, write: Boolean, data: Int = 0): Int = {
     dut.io.cpuA #= addr
@@ -60,22 +67,22 @@ class W65C02UartSpec extends AnyFunSuite {
     readValue
   }
 
-  test("UART status defaults to RX-not-ready, TX-ready ($00EF == 0x02)") {
+  test("UART status defaults to RX-not-ready, TX-ready ($0F01 == 0x02)") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
       startClock(dut)
       idle(dut)
-      val status = busAccess(dut, 0x00EF, write = false)
+      val status = busAccess(dut, 0x0F01, write = false)
       assert(status == 0x02, f"expected TX-ready/RX-not-ready, got 0x$status%02x")
     }
   }
 
-  test("writing $00EE transmits the byte serially over txd at 115200 8N1") {
+  test("writing $0F00 transmits the byte serially over txd at 115200 8N1") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 2) { dut =>
       startClock(dut)
       idle(dut)
 
       val sent = 0x55
-      busAccess(dut, 0x00EE, write = true, data = sent)
+      busAccess(dut, 0x0F00, write = true, data = sent)
 
       // Decode the frame off txd: idle high, start bit low, 8 data bits LSB-first, stop bit high.
       waitUntil(dut.io.txd.toBoolean == false) // start bit begins
@@ -92,7 +99,7 @@ class W65C02UartSpec extends AnyFunSuite {
     }
   }
 
-  test("a byte bit-banged onto rxd shows up at $00EE and sets RX-ready in $00EF") {
+  test("a byte bit-banged onto rxd shows up at $0F00 and sets RX-ready in $0F01") {
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 3) { dut =>
       startClock(dut)
       idle(dut)
@@ -108,13 +115,13 @@ class W65C02UartSpec extends AnyFunSuite {
       dut.io.rxd #= true
       sleep(bitPeriodNs * 2) // stop bit + margin for the DUT to latch it into the holding register
 
-      val status1 = busAccess(dut, 0x00EF, write = false)
+      val status1 = busAccess(dut, 0x0F01, write = false)
       assert((status1 & 0x01) != 0, "RX-ready bit should be set")
 
-      val data = busAccess(dut, 0x00EE, write = false)
+      val data = busAccess(dut, 0x0F00, write = false)
       assert(data == toSend, f"expected 0x$toSend%02x, got 0x$data%02x")
 
-      val status2 = busAccess(dut, 0x00EF, write = false)
+      val status2 = busAccess(dut, 0x0F01, write = false)
       assert((status2 & 0x01) == 0, "RX-ready bit should clear after the data register is read")
     }
   }

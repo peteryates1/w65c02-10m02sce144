@@ -1,0 +1,156 @@
+# -------------------------------------------------------------------------- #
+#
+# Copyright (C) 2025  Altera Corporation. All rights reserved.
+# Your use of Altera Corporation's design tools, logic functions 
+# and other software and tools, and any partner logic 
+# functions, and any output files from any of the foregoing 
+# (including device programming or simulation files), and any 
+# associated documentation or information are expressly subject 
+# to the terms and conditions of the Altera Program License 
+# Subscription Agreement, the Altera Quartus Prime License Agreement,
+# the Altera IP License Agreement, or other applicable license
+# agreement, including, without limitation, that your use is for
+# the sole purpose of programming logic devices manufactured by
+# Altera and sold by Altera or its authorized distributors.  Please
+# refer to the Altera Software License Subscription Agreements 
+# on the Quartus Prime software download page.
+#
+# -------------------------------------------------------------------------- #
+#
+# Quartus Prime
+# Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+# Date created = 15:32:05  July 29, 2026
+#
+# -------------------------------------------------------------------------- #
+#
+# Notes:
+#
+# 1) The default values for assignments are stored in the file:
+#		w65c02_glue_assignment_defaults.qdf
+#    If this file doesn't exist, see file:
+#		assignment_defaults.qdf
+#
+# 2) Intel recommends that you do not modify this file. This
+#    file is updated automatically by the Quartus Prime software
+#    and any changes you make may be lost or overwritten.
+#
+# -------------------------------------------------------------------------- #
+
+
+set_global_assignment -name FAMILY "MAX II"
+set_global_assignment -name DEVICE EPM570T100C5
+set_global_assignment -name TOP_LEVEL_ENTITY W65C02GlueTop
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 25.1STD.0
+set_global_assignment -name PROJECT_CREATION_TIME_DATE "15:32:05  JULY 29, 2026"
+set_global_assignment -name LAST_QUARTUS_VERSION "18.1.1 Lite Edition"
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR "-1"
+set_global_assignment -name POWER_EXT_SUPPLY_VOLTAGE_TO_REGULATOR 3.3V
+set_global_assignment -name EDA_SIMULATION_TOOL "Questa Altera FPGA (Verilog)"
+set_global_assignment -name EDA_TIME_SCALE "1 ps" -section_id eda_simulation
+set_global_assignment -name EDA_OUTPUT_DATA_FORMAT "VERILOG HDL" -section_id eda_simulation
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_timing
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_symbol
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_signal_integrity
+set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_boundary_scan
+set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "NO HEAT SINK WITH STILL AIR"
+set_global_assignment -name SDC_FILE w65c02_glue.sdc
+set_global_assignment -name VERILOG_FILE generated/W65C02GlueTop.v
+set_global_assignment -name MIF_FILE bootloader.mif
+set_global_assignment -name DEVICE_FILTER_PIN_COUNT 100
+
+# ---- Pin assignments, taken from Netlist_PCB1_2026-11-18.enet (component gge3 = U3, the CPLD).
+# Cross-checked against Quartus's own EPM570T100 pin table: every VCCIO/VCCINT pin on the
+# netlist is 3V3, every GNDIO/GNDINT pin is GND, TMS/TDI/TCK/TDO sit on their dedicated pins
+# 22-25, and the 50 ports below plus the 26 header/reserved pins account for all 76 user I/O.
+
+# ---- Reference clock (X2, net CLK) ----
+# Pin 12 is GCLK0, the dedicated global clock input -- the fitter confirms clkRef takes the
+# Global Clock resource from here. The net label is frequency-agnostic; 60MHz is what the
+# design is built for (4+4 ticks = 133.3ns = 7.5MHz PHI2, the fastest the tick quantum allows
+# below the 63.49MHz ceiling where tPWL forces a 5th tick -- see Phi2Gen). w65c02_glue.sdc
+# declares 16.667ns to match.
+set_location_assignment PIN_12 -to clkRef
+
+# ---- 65C02 address bus (CPU_A0-15) ----
+set_location_assignment PIN_48 -to cpuA[0]
+set_location_assignment PIN_47 -to cpuA[1]
+set_location_assignment PIN_42 -to cpuA[2]
+set_location_assignment PIN_41 -to cpuA[3]
+set_location_assignment PIN_40 -to cpuA[4]
+set_location_assignment PIN_38 -to cpuA[5]
+set_location_assignment PIN_36 -to cpuA[6]
+set_location_assignment PIN_35 -to cpuA[7]
+set_location_assignment PIN_34 -to cpuA[8]
+set_location_assignment PIN_33 -to cpuA[9]
+set_location_assignment PIN_30 -to cpuA[10]
+set_location_assignment PIN_29 -to cpuA[11]
+set_location_assignment PIN_28 -to cpuA[12]
+set_location_assignment PIN_27 -to cpuA[13]
+set_location_assignment PIN_26 -to cpuA[14]
+set_location_assignment PIN_21 -to cpuA[15]
+
+# ---- 65C02 data bus (CPU_D0-7), shared with SRAM/Flash ----
+set_location_assignment PIN_62 -to cpuD[0]
+set_location_assignment PIN_64 -to cpuD[1]
+set_location_assignment PIN_66 -to cpuD[2]
+set_location_assignment PIN_67 -to cpuD[3]
+set_location_assignment PIN_68 -to cpuD[4]
+set_location_assignment PIN_69 -to cpuD[5]
+set_location_assignment PIN_70 -to cpuD[6]
+set_location_assignment PIN_71 -to cpuD[7]
+
+# ---- 65C02 control lines ----
+set_location_assignment PIN_61 -to cpuRwb
+set_location_assignment PIN_49 -to cpuSync
+set_location_assignment PIN_51 -to cpuMlb
+set_location_assignment PIN_54 -to cpuVpb
+set_location_assignment PIN_58 -to cpuBe
+set_location_assignment PIN_57 -to cpuPhi2
+set_location_assignment PIN_55 -to cpuResB
+# CPU_RDY is bidirectional on the W65C02S -- the CPU drives it low itself during WAI -- so the
+# design deliberately has no cpuRdy port, and this pin is left tri-stated with R11 (10K to 3V3)
+# holding it high. Reserving it by name keeps the pin documented and stops the fitter handing
+# it to anything else.
+set_location_assignment PIN_53 -to cpuRdy
+set_instance_assignment -name RESERVE_PIN "AS INPUT TRI-STATED" -to cpuRdy
+set_location_assignment PIN_52 -to cpuIrqB
+set_location_assignment PIN_50 -to cpuNmiB
+set_location_assignment PIN_56 -to cpuSob
+
+# ---- SRAM (U2) / Flash (U4) control ----
+set_location_assignment PIN_19 -to sramCeN
+set_location_assignment PIN_82 -to flashCeN
+set_location_assignment PIN_20 -to weN
+set_location_assignment PIN_75 -to oeN
+
+# ---- PAGE0-6 bank register -> SRAM/Flash A12-18 ----
+set_location_assignment PIN_81 -to page[0]
+set_location_assignment PIN_78 -to page[1]
+set_location_assignment PIN_77 -to page[2]
+set_location_assignment PIN_76 -to page[3]
+set_location_assignment PIN_74 -to page[4]
+set_location_assignment PIN_73 -to page[5]
+set_location_assignment PIN_72 -to page[6]
+
+# ---- USB-UART (CH340E, U5) ----
+# rxd/txd are CROSSED relative to the net names: the netlist labels these nets from the
+# CH340E's point of view, so net TXD (pin 99) is the CH340's TXD *output* and has to drive our
+# rxd input, and net RXD (pin 100) is the CH340's RXD *input* and has to be driven by our txd.
+# Name-matching them here would put two outputs on net TXD and leave net RXD undriven -- the
+# same class of mistake as the RTS#/CTS# swap fixed in 3a9e311. (RTS#/CTS# need no crossing:
+# RTS# is a CH340 output -> our rts input, CTS# a CH340 input <- our cts output.)
+set_location_assignment PIN_99 -to rxd
+set_location_assignment PIN_100 -to txd
+set_location_assignment PIN_1 -to cts
+set_location_assignment PIN_2 -to rts
+
+# ---- Unused I/O ----
+# All 25 spare I/O go to the H1/H2/H3 breakout headers, so the default (output driving ground)
+# would have the CPLD actively pulling every header pin -- including the active-low IODEV_OE
+# (pin 43) and IODEV_CLRn (pin 44) -- low against whatever gets plugged in.
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

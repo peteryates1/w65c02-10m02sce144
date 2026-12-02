@@ -4,10 +4,10 @@ import spinal.core._
 
 // 16-window page table mapping the CPU's top address nibble (A15-12) to a 4K bank in SRAM or
 // Flash. Window 0 ($0000-$0FFF) is hardwired to {SRAM, bank 0} -- it holds the zero page, the
-// stack, and this table's own registers, so it can never be remapped without stranding all
-// three. Windows 1-15 are real registers, exposed on the bus at $00F0+N by the caller (window
-// 1 -> $00F1, window 15 -> $00FF; $00F0 itself is not backed by this table -- it's a separate
-// Flash bank-override register implemented in W65C02GlueTop, not part of this 16-window table).
+// stack, and the I/O block (including this table's own registers), so it can never be remapped
+// without stranding all of them. Windows 1-15 are real registers, exposed on the bus at $0F10+N
+// by the caller (window 1 -> $0F11, window 15 -> $0F1F). $0F10 is window 0's slot and is inert:
+// nothing reads regs(0), because window 0's entry is hardwired below.
 // Entry format:
 //   bit 7   : memory select (0 = SRAM, 1 = Flash)
 //   bit 6-0 : bank number (0-127), drives the shared PAGE[6:0] bus

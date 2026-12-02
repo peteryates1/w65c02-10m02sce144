@@ -15,6 +15,18 @@ package glue.sim
 // for the reference timings). This project models the ISA fully cycle-accurately rather than
 // approximating it, since the custom stretched-clock generator is what's actually under test.
 //
+// 65C02-specific instructions are added here as firmware needs them rather than left out: a
+// missing opcode silently constrains what the firmware is allowed to be written in, which is the
+// wrong way round (BRA and STZ were added for exactly that reason -- firmware/w65c02/bootloader.s
+// had been written around their absence).
+//
+// BRA and STZ needed no guesswork: BRA is the existing taken-branch timing, and STZ's four
+// addressing modes are STA's with a constant source. JMP (abs) needed a little -- see
+// jmpIndirect, which separates what the datasheet states (six cycles, and the page-increment
+// fix) from what is inferred from the part's documented behaviour elsewhere (which address the
+// extra cycle re-reads). monitor.s still uses a patched JSR/RTS trampoline for its "G" command,
+// but that is because the 6502 has no JSR (indirect) at all, not because of this model.
+//
 // Simplifications, to be revisited as more of the ISA/realism gets added:
 //  - No interrupts (IRQ/NMI/BRK/RTI) -- no interrupt-driven firmware yet, so not modeled.
 //  - Reset is NOT modeled as a real 65C02 reset sequence (dummy cycles + vector fetch from
@@ -94,69 +106,94 @@ class Cpu6502(startPc: Int) {
   ))
 
   // Absolute,X/Y: fetch the 16-bit base address, add the index. If that carries into the high
-  // byte, real hardware spends an extra cycle re-reading at the "wrong" (un-carried) address
-  // before correcting it -- reads only pay this if a crossing actually occurs, but writes always
-  // pay it unconditionally (the CPU can't undo a write, so it can't skip the safety cycle).
+  // byte the processor spends an extra cycle before the real access -- and WHAT IT READS during
+  // that cycle is part-specific. Per Table 7-1 of the W65C02S datasheet ("Indexed addressing
+  // across page boundary"), the NMOS 6502 does an "extra read of invalid address" (the
+  // un-carried address) where the W65C02S does an "extra read of last instruction byte". This
+  // models the W65C02S, which is what the board has.
+  //
+  // That distinction is not cosmetic: the un-carried address can land anywhere, where the last
+  // instruction byte is always in the code stream and inert. The model used to do the NMOS thing,
+  // which could have masked or invented a memory access in any test that crossed a page -- and
+  // back when the I/O registers were in zero page, an access with real side effects.
+  //
+  // Reads only pay the penalty cycle when a crossing actually occurs; writes always pay it (the
+  // CPU can't undo a write, so it can't skip the safety cycle).
   private def fetchOperandAbsIndexed(index: () => Int)(onAddrs: (Int, Int, Boolean) => Unit): Unit =
     enqueue(
       Read(() => pc, b => { opLo = b; pc = (pc + 1) & 0xFFFF }),
       Read(() => pc, b => {
         opHi = b; pc = (pc + 1) & 0xFFFF
+        val lastInstructionByte = (pc - 1) & 0xFFFF // the AAH operand byte just fetched
         val sum = opLo + index()
         val crossed = sum > 0xFF
-        val wrongAddr = (opHi << 8) | (sum & 0xFF)
-        val correctAddr = (((opHi + (if (crossed) 1 else 0)) & 0xFF) << 8) | (sum & 0xFF)
-        onAddrs(wrongAddr, correctAddr, crossed)
+        val effectiveAddr = (((opHi + (if (crossed) 1 else 0)) & 0xFF) << 8) | (sum & 0xFF)
+        onAddrs(lastInstructionByte, effectiveAddr, crossed)
       })
     )
 
   private def absXReadInto(setReg: Int => Unit): Unit =
-    fetchOperandAbsIndexed(() => x) { (wrongAddr, correctAddr, crossed) =>
-      if (crossed) enqueue(Read(() => wrongAddr, _ => ()), Read(() => correctAddr, setReg))
-      else enqueue(Read(() => wrongAddr, setReg)) // wrongAddr == correctAddr when there's no cross
+    fetchOperandAbsIndexed(() => x) { (penaltyAddr, addr, crossed) =>
+      if (crossed) enqueue(Read(() => penaltyAddr, _ => ()), Read(() => addr, setReg))
+      else enqueue(Read(() => addr, setReg))
     }
 
   private def absYReadInto(setReg: Int => Unit): Unit =
-    fetchOperandAbsIndexed(() => y) { (wrongAddr, correctAddr, crossed) =>
-      if (crossed) enqueue(Read(() => wrongAddr, _ => ()), Read(() => correctAddr, setReg))
-      else enqueue(Read(() => wrongAddr, setReg))
+    fetchOperandAbsIndexed(() => y) { (penaltyAddr, addr, crossed) =>
+      if (crossed) enqueue(Read(() => penaltyAddr, _ => ()), Read(() => addr, setReg))
+      else enqueue(Read(() => addr, setReg))
     }
 
   private def absXWriteFrom(getReg: () => Int): Unit =
-    fetchOperandAbsIndexed(() => x) { (wrongAddr, correctAddr, _) =>
-      enqueue(Read(() => wrongAddr, _ => ()), Write(() => correctAddr, getReg))
+    fetchOperandAbsIndexed(() => x) { (penaltyAddr, addr, _) =>
+      enqueue(Read(() => penaltyAddr, _ => ()), Write(() => addr, getReg))
     }
 
   private def absYWriteFrom(getReg: () => Int): Unit =
-    fetchOperandAbsIndexed(() => y) { (wrongAddr, correctAddr, _) =>
-      enqueue(Read(() => wrongAddr, _ => ()), Write(() => correctAddr, getReg))
+    fetchOperandAbsIndexed(() => y) { (penaltyAddr, addr, _) =>
+      enqueue(Read(() => penaltyAddr, _ => ()), Write(() => addr, getReg))
     }
 
   // (zp),Y: fetch a zero-page operand, dereference it as a 16-bit pointer (low byte, then high
-  // byte), add Y to the low byte -- same wrong-address/correct-address page-crossing pattern as
-  // absolute,X/Y, just one cycle later (an extra cycle to dereference the pointer).
+  // byte), add Y to the low byte -- same page-crossing penalty cycle as absolute,X/Y above, one
+  // cycle later (an extra cycle to dereference the pointer), but NOT at the same address.
+  //
+  // Here the penalty cycle re-reads the pointer's high byte in zero page (zp+1), not an
+  // instruction byte. The datasheet's Table 7-1 phrase ("extra read of last instruction byte")
+  // was written for the absolute-indexed modes, where the last address driven happens to BE the
+  // last instruction byte; for this mode those diverge, and the address that gets re-driven is
+  // zp+1. Corroborated against the w65c02s Rust crate, whose bus traffic is verified against
+  // real hardware via the 65test suite, and which agrees with the datasheet exactly on the
+  // absolute-indexed case above.
+  //
+  // This is the only dummy read in the whole model that lands in ZERO PAGE. Together with zp,X's
+  // dummy read of its un-indexed base, it is the entire reason this board's I/O registers were
+  // moved out of zero page to $0F00 (see W65C02GlueTop's header): with a read-with-side-effect
+  // register like UART data down there, whether a spurious read was harmless depended on which
+  // register happened to sit next to a pointer or an index base. Now no spurious read can reach a
+  // register at all, and the two zero-page ones can only touch RAM.
   private def fetchOperandIndY(onAddrs: (Int, Int, Boolean) => Unit): Unit =
     fetchOperandZp(zpAddr => enqueue(
       Read(() => zpAddr, b => { ptrLo = b }),
       Read(() => (zpAddr + 1) & 0xFF, b => {
         ptrHi = b
+        val pointerHighByte = (zpAddr + 1) & 0xFF // what the penalty cycle re-reads
         val sum = ptrLo + y
         val crossed = sum > 0xFF
-        val wrongAddr = (ptrHi << 8) | (sum & 0xFF)
-        val correctAddr = (((ptrHi + (if (crossed) 1 else 0)) & 0xFF) << 8) | (sum & 0xFF)
-        onAddrs(wrongAddr, correctAddr, crossed)
+        val effectiveAddr = (((ptrHi + (if (crossed) 1 else 0)) & 0xFF) << 8) | (sum & 0xFF)
+        onAddrs(pointerHighByte, effectiveAddr, crossed)
       })
     ))
 
   private def indYReadInto(setReg: Int => Unit): Unit =
-    fetchOperandIndY { (wrongAddr, correctAddr, crossed) =>
-      if (crossed) enqueue(Read(() => wrongAddr, _ => ()), Read(() => correctAddr, setReg))
-      else enqueue(Read(() => wrongAddr, setReg))
+    fetchOperandIndY { (penaltyAddr, addr, crossed) =>
+      if (crossed) enqueue(Read(() => penaltyAddr, _ => ()), Read(() => addr, setReg))
+      else enqueue(Read(() => addr, setReg))
     }
 
   private def indYWriteFrom(getReg: () => Int): Unit =
-    fetchOperandIndY { (wrongAddr, correctAddr, _) =>
-      enqueue(Read(() => wrongAddr, _ => ()), Write(() => correctAddr, getReg))
+    fetchOperandIndY { (penaltyAddr, addr, _) =>
+      enqueue(Read(() => penaltyAddr, _ => ()), Write(() => addr, getReg))
     }
 
   private def immediate(onData: Int => Unit): Unit = enqueue(
@@ -177,6 +214,18 @@ class Cpu6502(startPc: Int) {
   private def pull(onData: Int => Unit): Unit =
     enqueue(Read(() => { sp = (sp + 1) & 0xFF; 0x0100 | sp }, onData))
 
+  // A taken branch burns one cycle, plus a second one if the target is on a different page than
+  // the instruction that follows the branch. Both are reads of that following PC -- NOT of the
+  // branch target, and not of the "un-carried" target an NMOS 6502 would read. The target's
+  // first appearance on the bus is the next instruction's own opcode fetch.
+  //
+  // The datasheet is silent on this one (it documents the indexed-addressing penalty cycle in
+  // Table 7-1, not the branch one); this follows the w65c02s Rust crate, whose bus traffic is
+  // hardware-verified against the 65test suite. It matters beyond pedantry here: this model
+  // previously drove the TARGET address during the branch's last cycle, which made the target
+  // window's decode (and therefore SRAM_CE#/FLASH_CE# and Phi2Gen's stretch) happen a cycle
+  // earlier than real hardware -- so SimMemory could have been enforcing Flash access timing
+  // against a cycle that is really a code-stream read.
   private def branch(taken: => Boolean): Unit = enqueue(
     Read(() => pc, offsetByte => {
       val pcAfterFetch = (pc + 1) & 0xFFFF
@@ -186,17 +235,42 @@ class Cpu6502(startPc: Int) {
         val targetPc = (pcAfterFetch + offset) & 0xFFFF
         val crossed = (pcAfterFetch & 0xFF00) != (targetPc & 0xFF00)
         if (crossed) {
-          // Real 6502 spends an extra cycle here re-reading at the old page before correcting.
-          val wrongAddr = (pcAfterFetch & 0xFF00) | (targetPc & 0xFF)
-          enqueue(Read(() => wrongAddr, _ => ()), Read(() => targetPc, _ => { pc = targetPc }))
+          enqueue(
+            Read(() => pcAfterFetch, _ => ()),
+            Read(() => pcAfterFetch, _ => { pc = targetPc })
+          )
         } else {
-          enqueue(Read(() => targetPc, _ => { pc = targetPc }))
+          enqueue(Read(() => pcAfterFetch, _ => { pc = targetPc }))
         }
       }
     })
   )
 
   private def jmpAbs(): Unit = fetchOperandAbs(addr => pc = addr)
+
+  // JMP (a): SIX cycles on the W65C02S against five on the NMOS part (Table 4-1 of the
+  // datasheet), because the W65C02S fixed the NMOS bug where an operand of $xxFF read the
+  // vector's high byte from $xx00 instead of the next page -- Table 7-1: "Jump indirect, operand
+  // = XXFF ... Page address increments, one additional cycle". The count is unconditional:
+  // Table 4-1 gives Absolute Indirect a flat 6 with none of the page-boundary footnotes the
+  // indexed modes carry.
+  //
+  // What the extra cycle READS is not in that datasheet -- it has no cycle-by-cycle operation
+  // table (only Tables 3-2, 4-1, 5-1, 6-1/2/3 and 7-1). It is modelled as a re-read of the last
+  // instruction byte (the AAH operand), following Table 7-1's idiom for this part's other extra
+  // cycle, and that now has independent corroboration: the w65c02s Rust crate -- bus-verified
+  // against real hardware via the 65test suite -- emits exactly this sequence, a spurious read
+  // at the post-increment PC (the AAH operand's address) between the operand fetches and the two
+  // pointer reads.
+  private def jmpIndirect(): Unit = fetchOperandAbs(ia => {
+    val lastInstructionByte = (pc - 1) & 0xFFFF
+    enqueue(
+      Read(() => lastInstructionByte, _ => ()),
+      Read(() => ia, b => { ptrLo = b }),
+      // Full 16-bit increment: this is the W65C02S's fix. An NMOS 6502 would read ($xx00) here.
+      Read(() => (ia + 1) & 0xFFFF, b => { pc = ((b << 8) | ptrLo) & 0xFFFF })
+    )
+  })
 
   // JSR: fetch ADL: pc now points at the ADH operand byte -- exactly the return-address-minus-1
   // that real hardware pushes. A dummy stack read (real hardware's internal SP-related cycle),
@@ -255,6 +329,13 @@ class Cpu6502(startPc: Int) {
     0x9D -> (() => absXWriteFrom(() => a)), // STA abs,X
     0x99 -> (() => absYWriteFrom(() => a)), // STA abs,Y
     0x91 -> (() => indYWriteFrom(() => a)), // STA (zp),Y
+    // STZ: 65C02-only, and the same four write addressing modes as STA with a constant source,
+    // so it inherits their exact cycle counts (3/4/4/5 -- abs,X pays the unconditional write
+    // penalty cycle, same as STA abs,X).
+    0x64 -> (() => zpWriteFrom(() => 0)), // STZ zp
+    0x9C -> (() => absWriteFrom(() => 0)), // STZ abs
+    0x74 -> (() => zpXWriteFrom(() => 0)), // STZ zp,X
+    0x9E -> (() => absXWriteFrom(() => 0)), // STZ abs,X
     0xA2 -> (() => immediate(b => { x = b; setZN(x) })), // LDX #imm
     0xA6 -> (() => zpReadInto(b => { x = b; setZN(x) })), // LDX zp
     0xAE -> (() => absReadInto(b => { x = b; setZN(x) })), // LDX abs
@@ -313,7 +394,11 @@ class Cpu6502(startPc: Int) {
     0x30 -> (() => branch(negative)), // BMI rel
     0x50 -> (() => branch(!overflow)), // BVC rel
     0x70 -> (() => branch(overflow)), // BVS rel
+    // BRA: 65C02-only, and simply a branch whose condition is always true -- so it is always the
+    // taken-branch timing, 3 cycles, or 4 when the target is on a different page.
+    0x80 -> (() => branch(true)), // BRA rel
     0x4C -> (() => jmpAbs()), // JMP abs
+    0x6C -> (() => jmpIndirect()), // JMP (abs) -- 65C02 timing/behaviour, see jmpIndirect
     0x20 -> (() => jsrAbs()), // JSR abs
     0x60 -> (() => rtsOp()), // RTS
     0x48 -> (() => pha()), // PHA
