@@ -1,0 +1,128 @@
+# Quartus project for the CoreEP4CE6 test bed -- a Waveshare CoreEP4CE6 core board
+# (EP4CE6E22C8, Cyclone IV E, EQFP144) on a carrier that reproduces the EPM570 board's topology
+# with through-hole parts: a real WD65C02 in DIP-40, an AS6C4008-55 512Kx8 SRAM and an
+# SST39SF040-70 512Kx8 Flash in DIP-32 sockets, and an MCP2221A USB-UART. cpuA[11:0] and
+# cpuD[7:0] go straight to both memories, PAGE0-6 drive A12-A18 on both, OE#/WE# are shared and
+# the chip selects are separate -- the same arrangement W65C02GlueTop was written for, so the
+# design drops onto it unchanged. See BoardConfig.coreEp4ce6 for the two tick counts that differ.
+#
+# This is a bring-up board, not a product: 6272 LEs against the EPM570's 570, a JTAG cable
+# permanently attached, 4 LEDs (pins 3, 7, 10, 11) and a button (pin 125) free on the core board
+# for debug, and an EPCS flash for loading the design persistently once it works.
+#
+# Pin assignments come from Netlist_CoreEP4CE6_Test_2026-12-02.enet, whose FPGA pin *names* are
+# the EP4CE6 pin numbers. Cross-checked against Waveshare's own EP4CE6-pin-conf.txt: every pin
+# this carrier uses is plain header I/O there, and nothing the core board itself commits (CLK on
+# 23, RESET on 125, LEDs on 3/7/10/11, EPCS on 6/8/12/13) collides with any of them.
+#
+# Known hardware issues on the carrier, which matter before power-up -- none of them are
+# Quartus's business, but they are the reason this file exists before the board has been run:
+#   - U3 (Flash) has VDD on the 5V rail. The SST39SF040 is the 5V variant, so its DQ outputs
+#     would drive ~5V into Cyclone IV I/O that is 4.1V absolute max, and a 3.3V high does not
+#     reliably meet its VIH. Fit an SST39VF040 (same PDIP-32 pinout, the part the EPM570 board
+#     uses) with pin 32 on 3V3 -- or leave the socket empty and bring the design up on SRAM.
+#   - U5 (MCP2221A) runs from VBUS, so its UTX drives 5V into pin 126. Move its VDD to 3V3 and
+#     tie VUSB (pin 11) to VDD, which is how its datasheet specifies 3.3V operation.
+#   - CPU_RDY has no pull-up anywhere on the net and the design no longer drives it (see below).
+#     A 10K across J1 pins 2 and 8 adds one without touching the board.
+
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY W65C02GlueTop
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVTTL"
+set_global_assignment -name SDC_FILE w65c02_glue.sdc
+set_global_assignment -name VERILOG_FILE generated/W65C02GlueTop.v
+
+# The carrier puts CPU_A5 on pin 101, which is the device's nCEO -- Quartus reserves it after
+# configuration by default, and the fit fails with error 176310 until it is released. nCEO only
+# matters for chaining configuration across multiple devices, and this board has one FPGA, so
+# handing it back as regular I/O is the correct call rather than a workaround. (The other
+# dedicated config pins Quartus reserves, DCLK on 12 and DATA0 on 13, are untouched by this
+# carrier.)
+set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
+
+# ---- 50MHz reference (the core board's own oscillator) ----
+# Pin 23 is a dedicated clock input (CLK0). Waveshare's EP4CE6-pin-conf.txt names it CLK, and the
+# carrier does not use it for anything, so it is free for us.
+set_location_assignment PIN_23 -to clkRef
+
+# ---- 65C02 address bus (CPU_A0-15) ----
+set_location_assignment PIN_83 -to cpuA[0]
+set_location_assignment PIN_85 -to cpuA[1]
+set_location_assignment PIN_77 -to cpuA[2]
+set_location_assignment PIN_87 -to cpuA[3]
+set_location_assignment PIN_99 -to cpuA[4]
+set_location_assignment PIN_101 -to cpuA[5]
+set_location_assignment PIN_104 -to cpuA[6]
+set_location_assignment PIN_106 -to cpuA[7]
+set_location_assignment PIN_111 -to cpuA[8]
+set_location_assignment PIN_113 -to cpuA[9]
+set_location_assignment PIN_115 -to cpuA[10]
+set_location_assignment PIN_120 -to cpuA[11]
+set_location_assignment PIN_114 -to cpuA[12]
+set_location_assignment PIN_112 -to cpuA[13]
+set_location_assignment PIN_110 -to cpuA[14]
+set_location_assignment PIN_105 -to cpuA[15]
+
+# ---- 65C02 data bus (CPU_D0-7), shared with SRAM/Flash ----
+set_location_assignment PIN_76 -to cpuD[0]
+set_location_assignment PIN_80 -to cpuD[1]
+set_location_assignment PIN_84 -to cpuD[2]
+set_location_assignment PIN_72 -to cpuD[3]
+set_location_assignment PIN_86 -to cpuD[4]
+set_location_assignment PIN_98 -to cpuD[5]
+set_location_assignment PIN_100 -to cpuD[6]
+set_location_assignment PIN_103 -to cpuD[7]
+
+# ---- 65C02 control lines ----
+set_location_assignment PIN_74 -to cpuRwb
+set_location_assignment PIN_75 -to cpuSync
+set_location_assignment PIN_71 -to cpuMlb
+set_location_assignment PIN_60 -to cpuVpb
+set_location_assignment PIN_70 -to cpuBe
+set_location_assignment PIN_68 -to cpuPhi2
+set_location_assignment PIN_59 -to cpuResB
+set_location_assignment PIN_69 -to cpuIrqB
+set_location_assignment PIN_73 -to cpuNmiB
+set_location_assignment PIN_66 -to cpuSob
+
+# CPU_RDY. This board DRIVES it (BoardConfig.coreEp4ce6 sets drivesRdy), unlike the EPM570 board
+# which leaves the pin tri-stated and lets R11 hold it high. The reason is that this carrier has
+# no pull-up anywhere on the net and recent TSMC parts dropped the CPU's internal one, so an
+# undriven RDY would leave a CMOS input floating. The trade is that RDY is bidirectional on the
+# W65C02S -- the CPU pulls it low during WAI -- so firmware on this board must not execute WAI.
+# Acceptable on a bring-up board; not something to carry over to a product.
+set_location_assignment PIN_65 -to cpuRdy
+
+# The CPU's own clock outputs are wired back to the FPGA on this carrier (PHI2O on 64, PHI1O on
+# 67). The design doesn't use them -- they are there to be probed -- so they fall under the
+# unused-pin reservation below.
+
+# ---- SRAM (U4) / Flash (U3) control ----
+set_location_assignment PIN_137 -to sramCeN
+set_location_assignment PIN_138 -to flashCeN
+set_location_assignment PIN_121 -to weN
+set_location_assignment PIN_119 -to oeN
+
+# ---- PAGE0-6 bank register -> SRAM/Flash A12-18 ----
+set_location_assignment PIN_132 -to page[0]
+set_location_assignment PIN_133 -to page[1]
+set_location_assignment PIN_128 -to page[2]
+set_location_assignment PIN_136 -to page[3]
+set_location_assignment PIN_135 -to page[4]
+set_location_assignment PIN_129 -to page[5]
+set_location_assignment PIN_124 -to page[6]
+
+# ---- USB-UART (MCP2221A, U5) ----
+# NO crossing needed here, unlike the CH340E boards: this netlist names the nets from the FPGA's
+# point of view -- TxD goes to the bridge's URX input and RxD comes from its UTX output -- so
+# name-matching is correct. RTS#/CTS# are not wired on this carrier at all (the MCP2221A's
+# GP0/GP1 drive activity LEDs instead), which is why BoardConfig.coreEp4ce6 sets
+# hasFlowControl = false and this design has no rts/cts ports to place.
+set_location_assignment PIN_126 -to rxd
+set_location_assignment PIN_127 -to txd
+
+# ---- Unused I/O ----
+# Everything else goes to the carrier's headers or is unconnected, so nothing may be driven.
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"

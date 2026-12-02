@@ -99,9 +99,17 @@ object W65C02GlueTestHarness {
   def defaultCfg: BoardConfig =
     BoardConfig(simRefFreq, lowTicks = 4, highTicksFast = 4, highTicksSlow = 6)
 
-  // Same board, with the boot overlay present and the UFM backed by `words` -- see
+  // Same board, with the boot overlay present and a UFM behind it backed by `words` -- see
   // W65C02BootSpec. `latencyTicks` models the real serial-read latency rather than wishing it
   // away: the whole question the boot test answers is whether the firmware copes with it.
   def bootCfg(words: Seq[Int], latencyTicks: Int = 192): BoardConfig =
-    defaultCfg.copy(bootRomPort = Some(() => new glue.SimUfmWordPort(words, latencyTicks)))
+    defaultCfg.copy(bootRomPort =
+      Some(() => new glue.UfmBootRom(new glue.SimUfmWordPort(words, latencyTicks))))
+
+  // The same overlay with the other backend: an M9K-style ROM that answers in a cycle, as on the
+  // CoreEP4CE6 test bed. Same boot firmware, same handshake, a latency three orders of magnitude
+  // apart -- which is the point of testing it, since the fast path is the one where an off-by-one
+  // in the handshake would hand the CPU a stale byte instead of simply being slow.
+  def bootCfgBram(bytes: Seq[Int]): BoardConfig =
+    defaultCfg.copy(bootRomPort = Some(() => new glue.BramBootRom(bytes)))
 }

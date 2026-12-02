@@ -134,14 +134,7 @@ class SimUfmWordPort(words: Seq[Int], latencyTicks: Int = 192) extends UfmWordPo
 
 // Byte-wide front end, shared by both backends. One fetch per byte; see the header note on why
 // there is no word cache.
-class UfmBootRom(backend: => UfmWordPort) extends Component {
-  val io = new Bundle {
-    val addr  = in  UInt (10 bits) // byte address within the 1KB ROM
-    val read  = in  Bool()         // held for the duration of an access
-    val data  = out Bits (8 bits)
-    val ready = out Bool()         // `data` is valid for `addr` right now
-  }
-
+class UfmBootRom(backend: => UfmWordPort) extends BootRom {
   val port = backend
   port.io.addr := (io.addr >> 1).resize(9 bits)
 

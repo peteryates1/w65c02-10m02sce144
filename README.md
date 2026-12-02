@@ -229,6 +229,7 @@ boards/epm570t100c5/            Quartus project for the primary board (EPM570T10
                                 plus its generated/ Verilog, .sdc and bootloader.mif
 boards/10m02sce144/             Quartus project (device: MAX10 10M02SCE144)
 boards/10m04sce144/             Quartus project for the 10M04SCE144 board (see Boards below)
+boards/coreep4ce6/              Quartus project for the CoreEP4CE6 bring-up test bed
 boards/10m02sce144-bootstrap/   Quartus project for BootstrapTop (see Bootstrap below)
 firmware/w65c02/                cc65 (ca65/ld65) sources that run ON the W65C02, not the FPGA
 ```
@@ -244,6 +245,7 @@ board's netlist.
 | `boards/epm570t100c5/` **(primary)** | EPM570T100C5 | TQFP-100 | `Netlist_PCB1_2026-11-18.enet` |
 | `boards/10m02sce144/` | 10M02SCE144C8G | TQFP-144 | `Netlist_w65c02-10m02sce144.enet` |
 | `boards/10m04sce144/` | 10M04SCE144C8G | EQFP-144 | `Netlist_w65c02-10m04sce144.enet` |
+| `boards/coreep4ce6/` *(test bed)* | EP4CE6E22C8 | EQFP-144 | `Netlist_CoreEP4CE6_Test.enet` |
 
 The **EPM570T100C5** (a MAX II CPLD) is now the primary target and the two MAX 10
 boards are on their way out. Two things drove the move: only the C5 speed grade
@@ -259,11 +261,33 @@ reference at **63.49MHz**. Above that a fifth tick appears and PHI2 gets
 per-board frequency and tick counts; `W65C02GlueTopVerilog` generates every
 target so they cannot drift apart.
 
-Measured on the real device (Quartus 18.1, EPM570T100C5, slow 85C): **548/570
-LEs (96%)**, UFM 1/1, 51/76 pins, worst setup **+2.080ns** and worst hold
-**+1.401ns** against the 16.667ns clock, fully constrained for both. Closing
-60MHz on the C5 *requires* the `pageTable`-registers multicycle in that board's
+Measured on the real device (Quartus 18.1, EPM570T100C5, slow 85C): **522/570
+LEs (92%)**, UFM 1/1, 51/76 pins, worst setup **+2.584ns** and worst hold
+**+1.403ns** against the 16.667ns clock, fully constrained for both. Closing
+60MHz on the C5 *requires* the `pageTable`/`overlayOn` multicycle in that board's
 `.sdc` -- held to a single period those paths miss by -2.447ns.
+
+`boards/coreep4ce6/` is a **bring-up test bed**, not a product: a Waveshare
+CoreEP4CE6 (EP4CE6E22C8, Cyclone IV E) on a carrier that reproduces the same
+topology in through-hole parts -- a real WD65C02 in DIP-40, a 512Kx8 SRAM and a
+512Kx8 Flash socket, an MCP2221A USB-UART -- so the design drops onto it
+unchanged and can be run with a JTAG cable attached. Four things differ from the
+primary board, all carried by `BoardConfig.coreEp4ce6`: 50MHz (the core board's
+own oscillator, pin 23); `highTicksFast` 5 rather than 4, because its SRAM is a
+55ns AS6C4008 where the primary board has a 10ns part; no flow control (the
+carrier leaves the MCP2221A's RTS#/CTS# unwired); and it drives `CPU_RDY`,
+because that net has no pull-up fitted -- which means **firmware there must never
+execute `WAI`**. It boots from an on-chip **M9K** ROM rather than a UFM, with the
+Flash socket deliberately empty: Cyclone IV initialises memory from the
+programming file, so the image is baked in at synthesis and needs no
+provisioning step. 421/6272 LEs (7%), 8192 memory bits, closing 50MHz in all
+three timing corners.
+
+Before powering that board: its MCP2221A is wired to VBUS, so it drives 5V into
+a 3.3V FPGA input until its VDD is moved to 3V3 (and VUSB tied to VDD, which is
+how its datasheet specifies 3.3V operation). The Flash socket's SST39SF040 is a
+5V part for the same reason, which is why that socket stays empty and the boot
+ROM is on-chip.
 
 The 10M02SCE144 (TQFP-144) is **not** pin-compatible with the rest of the MAX10
 family; the 10M04SCE144 (EQFP-144) is, all the way up to the 10M25. So the

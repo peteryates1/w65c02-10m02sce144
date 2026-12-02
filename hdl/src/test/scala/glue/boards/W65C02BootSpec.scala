@@ -25,10 +25,19 @@ class W65C02BootSpec extends AnyFunSuite {
   // Must match W65C02UartSpec/W65C02GlueTestHarness.simRefFreq: 8 samples/bit at divider 67.
   private val bitPeriodNs = 68 * 8 * 16.0
 
-  /** Builds bootloader.s with the real toolchain and returns it as the 512 UFM words the
-    * hardware would get from bootloader.mif -- same little-endian packing as bin2mif.py, so a
-    * byte-order mistake here would be a byte-order mistake there. */
+  /** Builds bootloader.s with the real toolchain and returns the raw 1KB image -- what the
+    * CoreEP4CE6's M9K is initialised with directly. */
+  private def buildBytes(defines: String*): Seq[Int] = buildImage(defines: _*)
+
+  /** The same image packed as the 512 UFM words the EPM570 hardware gets from bootloader.mif --
+    * same little-endian packing as bin2mif.py, so a byte-order mistake here would be a
+    * byte-order mistake there. */
   private def buildUfm(defines: String*): Seq[Int] = {
+    val bytes = buildImage(defines: _*)
+    (0 until 512).map(i => bytes(2 * i) | (bytes(2 * i + 1) << 8))
+  }
+
+  private def buildImage(defines: String*): Seq[Int] = {
     val out = File.createTempFile("w65c02-ufm-", ".bin")
     out.deleteOnExit()
     val cmd = Seq("cl65", "-t", "none", "-C", "ufm.cfg", "--cpu", "65C02") ++
@@ -38,8 +47,8 @@ class W65C02BootSpec extends AnyFunSuite {
     val exitCode = Process(cmd, cwd = firmwareDir).!(ProcessLogger(l => log.append(l).append('\n')))
     assert(exitCode == 0, s"cl65 failed (exit $exitCode) building bootloader.s:\n$log")
     val bytes = Files.readAllBytes(out.toPath).map(_ & 0xFF)
-    assert(bytes.length == 1024, s"expected a 1KB UFM image (see ufm.cfg), got ${bytes.length}")
-    (0 until 512).map(i => bytes(2 * i) | (bytes(2 * i + 1) << 8))
+    assert(bytes.length == 1024, s"expected a 1KB boot image (see ufm.cfg), got ${bytes.length}")
+    bytes.toSeq
   }
 
   /** Runs PHI2 cycles until `done`, or fails after `limit` of them. */
@@ -178,6 +187,42 @@ class W65C02BootSpec extends AnyFunSuite {
           assert(mem.sram(mem.physAddr(page = 15, cpuA = 0x1000 + i)) == (b & 0xFF),
             s"streamed byte $i was dropped or stored out of order -- the receive loop is too slow")
         }
+      }
+  }
+
+  // The CoreEP4CE6 test bed runs the identical boot firmware out of an M9K instead of the UFM --
+  // the same overlay, the same handshake, a backend three orders of magnitude faster. Worth its
+  // own test precisely because speed is where a handshake bug hides: a UFM read is slow enough
+  // that almost any `ready` timing happens to work, whereas BramBootRom asserts `ready` one cycle
+  // after `read` and an off-by-one there hands the CPU a stale byte rather than merely being slow.
+  test("the same boot firmware hands over correctly from an M9K-style boot ROM") {
+    val image = buildBytes("LISTEN=1")
+    SimConfig.compile(new W65C02GlueTestHarness(W65C02GlueTestHarness.bootCfgBram(image)))
+      .doSim(seed = 4) { dut =>
+        val mem = new SimMemory
+
+        // Same shape as the Flash-handover test above: the program sits inside the overlay window
+        // at $FE00, so reaching it proves the overlay really went away.
+        val prog = Seq(0xA9, 0x3C, 0x8D, 0x00, 0x30, 0x4C, 0x05, 0xFE)
+        for ((b, i) <- prog.zipWithIndex) mem.flash(mem.physAddr(page = 0, cpuA = 0xFE00 + i)) = b
+        mem.flash(mem.physAddr(page = 0, cpuA = 0xFFFC)) = 0x00
+        mem.flash(mem.physAddr(page = 0, cpuA = 0xFFFD)) = 0xFE
+
+        val cpu = new Cpu6502(startPc = 0xFC00)
+        val sys = new SimSystem(dut, cpu, mem)
+        sys.startClock()
+        dut.io.rxd #= true
+        dut.io.rts #= true
+
+        val cycles = runUntil(sys, 4000, "the Flash program's sentinel write")(
+          mem.sram(mem.physAddr(page = 3, cpuA = 0x3000)) == 0x3C)
+        // The PHI2 *cycle* count comes out the same as the UFM backend's by construction -- one
+        // boot-ROM fetch is one bus cycle either way. What differs by three orders of magnitude is
+        // how long each of those cycles lasts, since Phi2Gen stretches the HIGH phase until the
+        // backend answers. So this number matching the UFM test is the expected result, not a
+        // sign the backend was ignored; the sentinel landing is what proves it was used.
+        info(s"handed over after $cycles PHI2 cycles")
+        runUntil(sys, 8, "the spin loop")(cpu.pc == 0xFE05)
       }
   }
 }

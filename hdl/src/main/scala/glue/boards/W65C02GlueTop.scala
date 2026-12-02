@@ -107,9 +107,19 @@ case class BoardConfig(
     lowTicks: Int,
     highTicksFast: Int,
     highTicksSlow: Int,
-    ufmTailTicks: Int = 4,
+    bootTailTicks: Int = 4,
     // Some(...) on boards with a UFM boot ROM; None elides the overlay entirely.
-    bootRomPort: Option[() => UfmWordPort] = None
+    bootRomPort: Option[() => BootRom] = None,
+    // False on boards that don't wire RTS#/CTS# to their USB-UART at all, which elides both
+    // ports rather than spending pins on signals that go nowhere.
+    hasFlowControl: Boolean = true,
+    // True only where the board has no pull-up fitted on CPU_RDY and we accept driving it. RDY is
+    // bidirectional on the W65C02S -- the CPU pulls it low during WAI -- so driving it push-pull
+    // is a driver fight the moment firmware executes one. The EPM570 board has R11 and leaves the
+    // pin tri-stated (the default here); the CoreEP4CE6 carrier has no pull-up anywhere on the
+    // net, and on a bring-up board with no WAI in its firmware, driving it beats letting the
+    // CPU's input float.
+    drivesRdy: Boolean = false
 ) {
   def hasBootRom: Boolean = bootRomPort.isDefined
 }
@@ -117,7 +127,7 @@ case class BoardConfig(
 object BoardConfig {
   // EPM570T100C5 (primary). 60MHz: four ticks (66.7ns) clear the CPU's 63ns tPWL minimum, and
   // 63.49MHz is the hard ceiling above which a fifth tick appears and PHI2 gets *slower*.
-  def epm570(bootRom: () => UfmWordPort = () => new AlteraUfmWordPort) = BoardConfig(
+  def epm570(bootRom: () => BootRom = () => new UfmBootRom(new AlteraUfmWordPort)) = BoardConfig(
     refFreq = 60 MHz, lowTicks = 4, highTicksFast = 4, highTicksSlow = 6,
     bootRomPort = Some(bootRom)
   )
@@ -127,6 +137,32 @@ object BoardConfig {
   // the EPM570 in the first place.
   def max10 = BoardConfig(
     refFreq = 50 MHz, lowTicks = 4, highTicksFast = 4, highTicksSlow = 6
+  )
+
+  // CoreEP4CE6 test bed: a Waveshare EP4CE6E22C8 core board on a carrier that has the same
+  // topology as the EPM570 board -- real 65C02, 512K SRAM, 512K Flash, cpuA[11:0] + PAGE0-6 to
+  // both memories, shared OE#/WE#, separate CEs -- so the design drops onto it unchanged. Its
+  // purpose is bringing the design up on real silicon with 11x the logic and a JTAG cable
+  // attached, not being a product.
+  //
+  // Two differences from the EPM570 board drive the numbers here:
+  //   - 50MHz, because the core board's own oscillator is 50MHz (pin 23).
+  //   - highTicksFast = 5, not 4. Its SRAM is an AS6C4008-55 (55ns) where the EPM570 board has a
+  //     CY7C1049-10 (10ns): 4 ticks would give an 80ns window against ~8ns of strobe delay plus
+  //     55ns access plus the CPU's 15ns tDSR = 78ns, a 2ns margin. 5 ticks (100ns) is honest.
+  //     Flash is an SST39SF040-70, the same 70ns as the target board, so slow stays at 6.
+  // No boot ROM: the EP4CE6's M9K *can* be initialised (unlike the MAX 10 SC parts), so a BRAM
+  // boot ROM is possible here, but it is a different mechanism from the EPM570's UFM and is not
+  // wired up yet. No flow control either -- the carrier leaves the MCP2221A's RTS#/CTS# unwired
+  // and drives activity LEDs from its GP0/GP1 instead.
+  // `bootImage` is the 1KB boot ROM content, baked into an M9K at synthesis -- see BramBootRom
+  // and W65C02GlueTopCoreEp4ce6Verilog. The Flash socket is left empty on this board, so the ROM
+  // is the only thing that can answer the CPU's reset vector.
+  def coreEp4ce6(bootImage: Seq[Int]) = BoardConfig(
+    refFreq = 50 MHz, lowTicks = 4, highTicksFast = 5, highTicksSlow = 6,
+    hasFlowControl = false,
+    drivesRdy = true,
+    bootRomPort = Some(() => new BramBootRom(bootImage))
   )
 }
 
@@ -144,6 +180,8 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     val cpuBe   = out Bool()                    // CPU_BE   (bus enable)
     val cpuPhi2 = out Bool()                    // CPU_PHI2 (system clock)
     val cpuResB = out Bool()                    // CPU_RESB (reset, active low)
+    // Only where the board makes us -- see BoardConfig.drivesRdy.
+    val cpuRdy  = cfg.drivesRdy generate (out Bool()) // CPU_RDY
     val cpuIrqB = out Bool()                    // CPU_IRQB
     val cpuNmiB = out Bool()                    // CPU_NMIB
     val cpuSob  = out Bool()                    // CPU_SOB  (set overflow, unused -> high)
@@ -158,8 +196,11 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     // ---- USB-UART (CH340E, U5) ----
     val rxd = in  Bool()                        // CH340 TXD -> FPGA RXD
     val txd = out Bool()                        // FPGA TXD -> CH340 RXD
-    val rts = in  Bool()                        // CH340 RTS# (see TODO above)
-    val cts = out Bool()                        // CH340 CTS# (see TODO above)
+    // Only on boards that wire them -- see BoardConfig.hasFlowControl. `rts` is a port the
+    // design does not read yet (see the header's open items), so a board without it loses
+    // nothing but the pins.
+    val rts = cfg.hasFlowControl generate (in Bool())  // bridge's RTS# (see TODO above)
+    val cts = cfg.hasFlowControl generate (out Bool()) // bridge's CTS# (see TODO above)
   }
   noIoPrefix()
 
@@ -241,7 +282,7 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     val boot = cfg.bootRomPort.map { mkPort =>
       new Area {
         val overlayOn = Reg(Bool()) init True // power-up state: the ROM owns the vectors
-        val rom       = new UfmBootRom(mkPort())
+        val rom       = mkPort() // UfmBootRom or BramBootRom -- see BootRom
         val inWindow  = overlayOn && (io.cpuA(15 downto 10) === B"6'b111111")
         // Only READS stall on the UFM. A write into the window would otherwise park Phi2Gen in
         // its wait state forever, because nothing would ever issue a fetch to release it.
@@ -261,11 +302,11 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
       lowTicks      = cfg.lowTicks,
       highTicksFast = cfg.highTicksFast,
       highTicksSlow = cfg.highTicksSlow,
-      ufmTailTicks  = cfg.ufmTailTicks
+      bootTailTicks = cfg.bootTailTicks
     )
     phi2Gen.io.isFlash  := isFlash
-    phi2Gen.io.isUfm    := bootIsRead
-    phi2Gen.io.ufmReady := boot.map(_.rom.io.ready).getOrElse(True)
+    phi2Gen.io.isBootRom    := bootIsRead
+    phi2Gen.io.bootRomReady := boot.map(_.rom.io.ready).getOrElse(True)
     io.cpuPhi2 := phi2Gen.io.phi2
 
     val accessWindow = phi2Gen.io.phi2 // HIGH phase = bus access window
@@ -351,7 +392,8 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     // bit0 = RX ready, bit1 = TX ready, rest reserved/0.
     val uartStatus = B(0, 6 bits) ## !uartTxBusy ## uartRxReady
 
-    io.cts := uartRxReady // active low (TODO above): deassert while our RX holding register is full
+    // active low (TODO above): deassert while our RX holding register is full
+    if (cfg.hasFlowControl) io.cts := uartRxReady
 
     // ---- I/O hole reads: drive cpuD ourselves instead of letting SRAM answer ----
     val ioHoleReadData = Bits(8 bits)
@@ -382,6 +424,9 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     // ---- other CPU control lines: static for now ----
     io.cpuBe   := True
     io.cpuResB := porDone
+    // Held high: this design never stalls the CPU. Only exists on boards whose CPU_RDY has no
+    // pull-up of its own (see BoardConfig.drivesRdy) -- and it means WAI must not be used there.
+    if (cfg.drivesRdy) io.cpuRdy := True
     io.cpuIrqB := True
     io.cpuNmiB := True
     io.cpuSob  := True
@@ -395,4 +440,30 @@ object W65C02GlueTopVerilog extends App {
     .generate(new W65C02GlueTop(BoardConfig.epm570()))
   SpinalConfig(mode = Verilog, targetDirectory = "boards/10m02sce144/generated")
     .generate(new W65C02GlueTop(BoardConfig.max10))
+}
+
+// The CoreEP4CE6 target is generated separately because, unlike every other board, its boot ROM
+// content is a generation-time input: Cyclone IV initialises M9K from the programming file, so
+// the image is baked into the RTL rather than provisioned afterwards (the EPM570's UFM takes a
+// .mif at POF-build time instead). Keeping it out of W65C02GlueTopVerilog means the ordinary
+// generate has no dependency on the firmware having been built.
+//
+// Build the image first, from firmware/w65c02:
+//   cl65 -t none -C ufm.cfg --cpu 65C02 -Wa -DNOFLASH=1 -o bootloader.bin bootloader.s
+// NOFLASH matters: this carrier's Flash socket is left empty (its SST39SF040 is a 5V part on a
+// 3.3V bus), so there is no image to check for and the loader is the only sensible path.
+object W65C02GlueTopCoreEp4ce6Verilog extends App {
+  private val imagePath = "firmware/w65c02/bootloader.bin"
+
+  private def bootImage(): Seq[Int] = {
+    val f = new java.io.File(imagePath)
+    require(f.exists(), s"$imagePath not found -- assemble it first (see this object's comment)")
+    val bytes = java.nio.file.Files.readAllBytes(f.toPath).map(_ & 0xFF)
+    require(bytes.length == 1024,
+      s"$imagePath should be a 1KB image (ufm.cfg fills ROM to 1KB), got ${bytes.length} bytes")
+    bytes.toSeq
+  }
+
+  SpinalConfig(mode = Verilog, targetDirectory = "boards/coreep4ce6/generated")
+    .generate(new W65C02GlueTop(BoardConfig.coreEp4ce6(bootImage())))
 }

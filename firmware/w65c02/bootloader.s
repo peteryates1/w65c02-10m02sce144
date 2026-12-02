@@ -90,6 +90,7 @@ gotbyte:
 
     ; ---- 2. is there a bootable Flash image? ----
 checkflash:
+.ifndef NOFLASH
     LDA #FLASH0
     STA PAGE1
     LDA WINDOW1+$FFC        ; Flash bank 0 offset $FFC = the image's reset vector
@@ -100,6 +101,11 @@ checkflash:
     CMP #$FF
     BEQ loader
     BRA handover
+.endif
+    ; With NOFLASH the whole probe is compiled out and control falls straight through into the
+    ; loader below -- which is right for a board with an empty Flash socket (the CoreEP4CE6 test
+    ; bed): there is nothing to probe, and reading the socket would just be trusting whatever a
+    ; floating bus happens to return. Assemble with `ca65 -DNOFLASH=1`.
 
     ; ---- 3a. pull a 4096-byte image in over the UART ----
 loader:

@@ -1,0 +1,4794 @@
+{
+    "version": "2.0.0",
+    "projectId": "d0973b1f5cc54c849004851c4ca3dcd0",
+    "components": {
+        "gge43f91031b0928c24": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "a5ffa8e3714d10fd",
+                "Footprint": "c9dfdb5aba9e1038",
+                "PCB Layer": "Default",
+                "Name": "USB-231-ARY",
+                "Designator": "USB1",
+                "Symbol": "deebcf8b7c7659c1",
+                "Supplier": "LCSC",
+                "Supplier Part": "C720525",
+                "Manufacturer": "XUNPU",
+                "Manufacturer Part": "USB-231-ARY",
+                "SMT Type": "Extend",
+                "Unique ID": "gge43f91031b0928c24",
+                "Description": "",
+                "Origin 3D Model Title": "USB-A-TH_USB-231-ARY",
+                "3D Model Transform": "607.829,551.18,0,0,0,0,-0.001,-179.999,-157.48",
+                "3D Model": "495b771b51db47a792cc6bc74f46361e|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "USB-A-TH_USB-231-ARY",
+                "Group ID": "",
+                "Channel ID": "$1e2",
+                "Reuse Block": "",
+                "DeviceName": "USB-231-ARY",
+                "FootprintName": "USB-A-TH_USB-231-ARY"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VBUS",
+                    "number": "1",
+                    "net": "$1N2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "D-",
+                    "number": "2",
+                    "net": "D-",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "D+",
+                    "number": "3",
+                    "net": "D+",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "GND",
+                    "number": "4",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "GND",
+                    "number": "5",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "GND",
+                    "number": "6",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                }
+            }
+        },
+        "ggeedee9b6b1a00de9f": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "5aa26eb979009c8b",
+                "Footprint": "4ee42137ec565186",
+                "PCB Layer": "Default",
+                "Name": "0.47u",
+                "Designator": "C8",
+                "Symbol": "114061c68774bc6f",
+                "Unique ID": "ggeedee9b6b1a00de9f",
+                "Description": "",
+                "license": "https://www.gnu.org/licenses/lgpl-2.1.html",
+                "Group ID": "",
+                "Channel ID": "$1e4",
+                "Reuse Block": "",
+                "DeviceName": "0.47u",
+                "FootprintName": "C_DISC_D5.0MM_W2.5MM_P2.50MM"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "$1N1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge39b3343799e00948": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "99f7c33961d09bcd",
+                "Footprint": "6f3d185220f7d357",
+                "PCB Layer": "Default",
+                "Name": "MCP2221A-I/P",
+                "Designator": "U5",
+                "Symbol": "9adb4615bab3e7e5",
+                "Unique ID": "gge39b3343799e00948",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e6",
+                "Reuse Block": "",
+                "DeviceName": "MCP2221A-I/P",
+                "FootprintName": "DIP14"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "$1N2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GP0",
+                    "number": "2",
+                    "net": "LED_URx",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "GP1",
+                    "number": "3",
+                    "net": "LED_UTx",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "RST",
+                    "number": "4",
+                    "net": "$1N17",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "URX",
+                    "number": "5",
+                    "net": "TxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "UTX",
+                    "number": "6",
+                    "net": "RxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "GP2",
+                    "number": "7",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "GP3",
+                    "number": "8",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "SDA",
+                    "number": "9",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "SCL",
+                    "number": "10",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "VUSB",
+                    "number": "11",
+                    "net": "$1N1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "D-",
+                    "number": "12",
+                    "net": "D-",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "D+",
+                    "number": "13",
+                    "net": "D+",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "VSS",
+                    "number": "14",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                }
+            }
+        },
+        "gge032b72fa200efb82": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "186774592318b110",
+                "Footprint": "2eb7b89d891135ec",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x1",
+                "Designator": "J5",
+                "Symbol": "bc0268f165c07daa",
+                "Supplier Part": "C81276",
+                "Supplier": "LCSC",
+                "Unique ID": "gge032b72fa200efb82",
+                "Description": "",
+                "3D Model": "071c7f35d0cc4c8a8c83034dbf0edfbd|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x1",
+                "Group ID": "",
+                "Channel ID": "$1e7",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x1",
+                "FootprintName": "PAD-0.8-1.25"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "TxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                }
+            }
+        },
+        "gge7e9376e4d573f997": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "186774592318b110",
+                "Footprint": "2eb7b89d891135ec",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x1",
+                "Designator": "J6",
+                "Symbol": "bc0268f165c07daa",
+                "Supplier Part": "C81276",
+                "Supplier": "LCSC",
+                "Unique ID": "gge7e9376e4d573f997",
+                "Description": "",
+                "3D Model": "071c7f35d0cc4c8a8c83034dbf0edfbd|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x1",
+                "Group ID": "",
+                "Channel ID": "$1e8",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x1",
+                "FootprintName": "PAD-0.8-1.25"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "RxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                }
+            }
+        },
+        "ggefe9b2aca4c072f86": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "e3ee6744ad4c002a",
+                "Footprint": "97ec37459fa64236",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x20",
+                "Designator": "J2",
+                "Symbol": "91928fc245229eed",
+                "Supplier Part": "C50981",
+                "Supplier": "LCSC",
+                "Unique ID": "ggefe9b2aca4c072f86",
+                "Description": "",
+                "Origin 3D Model Title": "HDR-M-2.54_1x20",
+                "3D Model Transform": "1999.996,100,0,0,0,0,0,2.48,-118.11",
+                "3D Model": "770345bdaf0445f4bc46f82f01a6a139|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x20",
+                "Group ID": "",
+                "Channel ID": "$1e9",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x20",
+                "FootprintName": "HDR-M-2.54_1X20"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "CPU_RESET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "CPU_PHI2O",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "CPU_SOB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "CPU_PHI2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "5",
+                    "number": "5",
+                    "net": "CPU_BE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "6",
+                    "number": "6",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "7",
+                    "number": "7",
+                    "net": "CPU_RWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "8",
+                    "number": "8",
+                    "net": "CPU_D0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "9",
+                    "number": "9",
+                    "net": "CPU_D1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "10",
+                    "number": "10",
+                    "net": "CPU_D2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "11",
+                    "number": "11",
+                    "net": "CPU_D3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "12",
+                    "number": "12",
+                    "net": "CPU_D4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "13",
+                    "number": "13",
+                    "net": "CPU_D5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "14",
+                    "number": "14",
+                    "net": "CPU_D6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "15",
+                    "number": "15",
+                    "net": "CPU_D7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "16",
+                    "number": "16",
+                    "net": "CPU_A15",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "17",
+                    "number": "17",
+                    "net": "CPU_A14",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "18",
+                    "number": "18",
+                    "net": "CPU_A13",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "19",
+                    "number": "19",
+                    "net": "CPU_A12",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "20",
+                    "number": "20",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                }
+            }
+        },
+        "ggef8a7d2a05fd96b61": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "5e9c3aef944c76f7",
+                "Footprint": "97ec37459fa64236",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x20",
+                "Designator": "J1",
+                "Symbol": "3a70f6137ec43b58",
+                "Supplier Part": "C50981",
+                "Supplier": "LCSC",
+                "Unique ID": "ggef8a7d2a05fd96b61",
+                "Description": "",
+                "Origin 3D Model Title": "HDR-M-2.54_1x20",
+                "3D Model Transform": "1999.996,100,0,0,0,0,0,2.48,-118.11",
+                "3D Model": "770345bdaf0445f4bc46f82f01a6a139|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x20",
+                "Group ID": "",
+                "Channel ID": "$1e10",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x20",
+                "FootprintName": "HDR-M-2.54_1X20"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "CPU_VPB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "CPU_RDY",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "CPU_PHI1O",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "CPU_IRQB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "5",
+                    "number": "5",
+                    "net": "CPU_MLB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "6",
+                    "number": "6",
+                    "net": "CPU_NMIB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "7",
+                    "number": "7",
+                    "net": "CPU_SYNC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "8",
+                    "number": "8",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "9",
+                    "number": "9",
+                    "net": "CPU_A0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "10",
+                    "number": "10",
+                    "net": "CPU_A1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "11",
+                    "number": "11",
+                    "net": "CPU_A2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "12",
+                    "number": "12",
+                    "net": "CPU_A3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "13",
+                    "number": "13",
+                    "net": "CPU_A4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "14",
+                    "number": "14",
+                    "net": "CPU_A5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "15",
+                    "number": "15",
+                    "net": "CPU_A6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "16",
+                    "number": "16",
+                    "net": "CPU_A7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "17",
+                    "number": "17",
+                    "net": "CPU_A8",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "18",
+                    "number": "18",
+                    "net": "CPU_A9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "19",
+                    "number": "19",
+                    "net": "CPU_A10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "20",
+                    "number": "20",
+                    "net": "CPU_A11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                }
+            }
+        },
+        "gge440052a96de10d59": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "1f53dbd9aa8f60e9",
+                "Footprint": "54d616aeae33209b",
+                "PCB Layer": "Default",
+                "Name": "100nF",
+                "Designator": "C2",
+                "Symbol": "f7696ab492b5ba28",
+                "Unique ID": "gge440052a96de10d59",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e11",
+                "Reuse Block": "",
+                "DeviceName": "100nF",
+                "FootprintName": "C_DISC_D5.0MM_W2.5MM_P2.50MM"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge682d2f896ca8dba8": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "2a97493636b6d8e4",
+                "Footprint": "02a93bd6fb50955c",
+                "PCB Layer": "Default",
+                "Name": "65C02",
+                "Designator": "U2",
+                "Symbol": "b1f9278c9f2f6179",
+                "Supplier Part": "C12703",
+                "Manufacturer": "Western Digital",
+                "Manufacturer Part": "WD65C02",
+                "image": "//image.lceda.cn/szlcsc/C12703.jpg",
+                "Unique ID": "gge682d2f896ca8dba8",
+                "Description": "",
+                "3D Model": "a070f38d4ce1460d88fa07424430329a|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "PDIP-40_L52.3-W13.8-P2.54-LS15.24-BL",
+                "Group ID": "",
+                "Channel ID": "$1e12",
+                "Reuse Block": "",
+                "DeviceName": "WD65C02",
+                "FootprintName": "PDIP-40_L52.3-W13.8-P2.54-LS15.24-BL"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VPB",
+                    "number": "1",
+                    "net": "CPU_VPB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "RDY",
+                    "number": "2",
+                    "net": "CPU_RDY",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "PHI1O",
+                    "number": "3",
+                    "net": "CPU_PHI1O",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "IRQB",
+                    "number": "4",
+                    "net": "CPU_IRQB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "MLB",
+                    "number": "5",
+                    "net": "CPU_MLB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "NMIB",
+                    "number": "6",
+                    "net": "CPU_NMIB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "SYNC",
+                    "number": "7",
+                    "net": "CPU_SYNC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "VDD",
+                    "number": "8",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "A0",
+                    "number": "9",
+                    "net": "CPU_A0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "A1",
+                    "number": "10",
+                    "net": "CPU_A1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "A2",
+                    "number": "11",
+                    "net": "CPU_A2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "A3",
+                    "number": "12",
+                    "net": "CPU_A3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "A4",
+                    "number": "13",
+                    "net": "CPU_A4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "A5",
+                    "number": "14",
+                    "net": "CPU_A5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "A6",
+                    "number": "15",
+                    "net": "CPU_A6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "A7",
+                    "number": "16",
+                    "net": "CPU_A7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "A8",
+                    "number": "17",
+                    "net": "CPU_A8",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "A9",
+                    "number": "18",
+                    "net": "CPU_A9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "A10",
+                    "number": "19",
+                    "net": "CPU_A10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "A11",
+                    "number": "20",
+                    "net": "CPU_A11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                },
+                "21": {
+                    "name": "VSS",
+                    "number": "21",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "21"
+                    }
+                },
+                "22": {
+                    "name": "A12",
+                    "number": "22",
+                    "net": "CPU_A12",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "22"
+                    }
+                },
+                "23": {
+                    "name": "A13",
+                    "number": "23",
+                    "net": "CPU_A13",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "23"
+                    }
+                },
+                "24": {
+                    "name": "A14",
+                    "number": "24",
+                    "net": "CPU_A14",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "24"
+                    }
+                },
+                "25": {
+                    "name": "A15",
+                    "number": "25",
+                    "net": "CPU_A15",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "25"
+                    }
+                },
+                "26": {
+                    "name": "D7",
+                    "number": "26",
+                    "net": "CPU_D7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "26"
+                    }
+                },
+                "27": {
+                    "name": "D6",
+                    "number": "27",
+                    "net": "CPU_D6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "27"
+                    }
+                },
+                "28": {
+                    "name": "D5",
+                    "number": "28",
+                    "net": "CPU_D5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "28"
+                    }
+                },
+                "29": {
+                    "name": "D4",
+                    "number": "29",
+                    "net": "CPU_D4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "29"
+                    }
+                },
+                "30": {
+                    "name": "D3",
+                    "number": "30",
+                    "net": "CPU_D3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "30"
+                    }
+                },
+                "31": {
+                    "name": "D2",
+                    "number": "31",
+                    "net": "CPU_D2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "31"
+                    }
+                },
+                "32": {
+                    "name": "D1",
+                    "number": "32",
+                    "net": "CPU_D1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "32"
+                    }
+                },
+                "33": {
+                    "name": "D0",
+                    "number": "33",
+                    "net": "CPU_D0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "33"
+                    }
+                },
+                "34": {
+                    "name": "RWB",
+                    "number": "34",
+                    "net": "CPU_RWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "34"
+                    }
+                },
+                "35": {
+                    "name": "NC",
+                    "number": "35",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "35"
+                    }
+                },
+                "36": {
+                    "name": "BE",
+                    "number": "36",
+                    "net": "CPU_BE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "36"
+                    }
+                },
+                "37": {
+                    "name": "PHI2",
+                    "number": "37",
+                    "net": "CPU_PHI2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "37"
+                    }
+                },
+                "38": {
+                    "name": "SOB",
+                    "number": "38",
+                    "net": "CPU_SOB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "38"
+                    }
+                },
+                "39": {
+                    "name": "PHI2O",
+                    "number": "39",
+                    "net": "CPU_PHI2O",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "39"
+                    }
+                },
+                "40": {
+                    "name": "RESB",
+                    "number": "40",
+                    "net": "CPU_RESET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "40"
+                    }
+                }
+            }
+        },
+        "gge71d1b405d4f36d8c": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "57f6c902de01bfdc",
+                "Footprint": "fbf593d40eae07ec",
+                "PCB Layer": "Default",
+                "Name": "CoreEP4CE6",
+                "Designator": "U1",
+                "Symbol": "2d02f84a2d0c4ffa",
+                "Relevance": "[]",
+                "Manufacturer": "waveshare",
+                "Manufacturer Part": "CoreEP4CE6",
+                "Supplier": "waveshare",
+                "Supplier Part": "CoreEP4CE6",
+                "link": "https://www.waveshare.com/wiki/CoreEP4CE6",
+                "Unique ID": "gge71d1b405d4f36d8c",
+                "Description": "",
+                "Multi-Part Group": "",
+                "Group ID": "",
+                "Channel ID": "$1e13",
+                "Reuse Block": "",
+                "DeviceName": "CoreEP4CE6",
+                "FootprintName": "COREEP4CE6"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "GND",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "3V3",
+                    "number": "2",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "59",
+                    "number": "3",
+                    "net": "CPU_RESET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "60",
+                    "number": "4",
+                    "net": "CPU_VPB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "64",
+                    "number": "5",
+                    "net": "CPU_PHI2O",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "65",
+                    "number": "6",
+                    "net": "CPU_RDY",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "66",
+                    "number": "7",
+                    "net": "CPU_SOB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "67",
+                    "number": "8",
+                    "net": "CPU_PHI1O",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "68",
+                    "number": "9",
+                    "net": "CPU_PHI2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "69",
+                    "number": "10",
+                    "net": "CPU_IRQB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "70",
+                    "number": "11",
+                    "net": "CPU_BE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "71",
+                    "number": "12",
+                    "net": "CPU_MLB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "72",
+                    "number": "13",
+                    "net": "CPU_D3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "73",
+                    "number": "14",
+                    "net": "CPU_NMIB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "74",
+                    "number": "15",
+                    "net": "CPU_RWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "75",
+                    "number": "16",
+                    "net": "CPU_SYNC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "76",
+                    "number": "17",
+                    "net": "CPU_D0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "77",
+                    "number": "18",
+                    "net": "CPU_A2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "80",
+                    "number": "19",
+                    "net": "CPU_D1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "83",
+                    "number": "20",
+                    "net": "CPU_A0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                },
+                "21": {
+                    "name": "84",
+                    "number": "21",
+                    "net": "CPU_D2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "21"
+                    }
+                },
+                "22": {
+                    "name": "85",
+                    "number": "22",
+                    "net": "CPU_A1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "22"
+                    }
+                },
+                "23": {
+                    "name": "GND",
+                    "number": "23",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "23"
+                    }
+                },
+                "24": {
+                    "name": "5V",
+                    "number": "24",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "24"
+                    }
+                },
+                "25": {
+                    "name": "86",
+                    "number": "25",
+                    "net": "CPU_D4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "25"
+                    }
+                },
+                "26": {
+                    "name": "87",
+                    "number": "26",
+                    "net": "CPU_A3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "26"
+                    }
+                },
+                "27": {
+                    "name": "98",
+                    "number": "27",
+                    "net": "CPU_D5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "27"
+                    }
+                },
+                "28": {
+                    "name": "99",
+                    "number": "28",
+                    "net": "CPU_A4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "28"
+                    }
+                },
+                "29": {
+                    "name": "100",
+                    "number": "29",
+                    "net": "CPU_D6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "29"
+                    }
+                },
+                "30": {
+                    "name": "101",
+                    "number": "30",
+                    "net": "CPU_A5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "30"
+                    }
+                },
+                "31": {
+                    "name": "103",
+                    "number": "31",
+                    "net": "CPU_D7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "31"
+                    }
+                },
+                "32": {
+                    "name": "104",
+                    "number": "32",
+                    "net": "CPU_A6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "32"
+                    }
+                },
+                "33": {
+                    "name": "105",
+                    "number": "33",
+                    "net": "CPU_A15",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "33"
+                    }
+                },
+                "34": {
+                    "name": "106",
+                    "number": "34",
+                    "net": "CPU_A7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "34"
+                    }
+                },
+                "35": {
+                    "name": "110",
+                    "number": "35",
+                    "net": "CPU_A14",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "35"
+                    }
+                },
+                "36": {
+                    "name": "111",
+                    "number": "36",
+                    "net": "CPU_A8",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "36"
+                    }
+                },
+                "37": {
+                    "name": "112",
+                    "number": "37",
+                    "net": "CPU_A13",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "37"
+                    }
+                },
+                "38": {
+                    "name": "113",
+                    "number": "38",
+                    "net": "CPU_A9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "38"
+                    }
+                },
+                "39": {
+                    "name": "114",
+                    "number": "39",
+                    "net": "CPU_A12",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "39"
+                    }
+                },
+                "40": {
+                    "name": "115",
+                    "number": "40",
+                    "net": "CPU_A10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "40"
+                    }
+                },
+                "41": {
+                    "name": "119",
+                    "number": "41",
+                    "net": "OE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "41"
+                    }
+                },
+                "42": {
+                    "name": "120",
+                    "number": "42",
+                    "net": "CPU_A11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "42"
+                    }
+                },
+                "43": {
+                    "name": "121",
+                    "number": "43",
+                    "net": "WE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "43"
+                    }
+                },
+                "44": {
+                    "name": "124",
+                    "number": "44",
+                    "net": "PAGE6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "44"
+                    }
+                },
+                "45": {
+                    "name": "3V3",
+                    "number": "45",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "45"
+                    }
+                },
+                "46": {
+                    "name": "GND",
+                    "number": "46",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "46"
+                    }
+                },
+                "47": {
+                    "name": "55",
+                    "number": "47",
+                    "net": "55",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "47"
+                    }
+                },
+                "48": {
+                    "name": "58",
+                    "number": "48",
+                    "net": "58",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "48"
+                    }
+                },
+                "49": {
+                    "name": "53",
+                    "number": "49",
+                    "net": "53",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "49"
+                    }
+                },
+                "50": {
+                    "name": "54",
+                    "number": "50",
+                    "net": "54",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "50"
+                    }
+                },
+                "51": {
+                    "name": "51",
+                    "number": "51",
+                    "net": "51",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "51"
+                    }
+                },
+                "52": {
+                    "name": "52",
+                    "number": "52",
+                    "net": "52",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "52"
+                    }
+                },
+                "53": {
+                    "name": "49",
+                    "number": "53",
+                    "net": "49",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "53"
+                    }
+                },
+                "54": {
+                    "name": "50",
+                    "number": "54",
+                    "net": "50",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "54"
+                    }
+                },
+                "55": {
+                    "name": "44",
+                    "number": "55",
+                    "net": "44",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "55"
+                    }
+                },
+                "56": {
+                    "name": "46",
+                    "number": "56",
+                    "net": "46",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "56"
+                    }
+                },
+                "57": {
+                    "name": "42",
+                    "number": "57",
+                    "net": "42",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "57"
+                    }
+                },
+                "58": {
+                    "name": "43",
+                    "number": "58",
+                    "net": "43",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "58"
+                    }
+                },
+                "59": {
+                    "name": "38",
+                    "number": "59",
+                    "net": "38",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "59"
+                    }
+                },
+                "60": {
+                    "name": "39",
+                    "number": "60",
+                    "net": "39",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "60"
+                    }
+                },
+                "61": {
+                    "name": "33",
+                    "number": "61",
+                    "net": "33",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "61"
+                    }
+                },
+                "62": {
+                    "name": "34",
+                    "number": "62",
+                    "net": "34",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "62"
+                    }
+                },
+                "63": {
+                    "name": "31",
+                    "number": "63",
+                    "net": "31",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "63"
+                    }
+                },
+                "64": {
+                    "name": "32",
+                    "number": "64",
+                    "net": "32",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "64"
+                    }
+                },
+                "65": {
+                    "name": "28",
+                    "number": "65",
+                    "net": "28",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "65"
+                    }
+                },
+                "66": {
+                    "name": "30",
+                    "number": "66",
+                    "net": "30",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "66"
+                    }
+                },
+                "67": {
+                    "name": "5V",
+                    "number": "67",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "67"
+                    }
+                },
+                "68": {
+                    "name": "GND",
+                    "number": "68",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "68"
+                    }
+                },
+                "69": {
+                    "name": "10",
+                    "number": "69",
+                    "net": "10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "69"
+                    }
+                },
+                "70": {
+                    "name": "11",
+                    "number": "70",
+                    "net": "11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "70"
+                    }
+                },
+                "71": {
+                    "name": "3",
+                    "number": "71",
+                    "net": "3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "71"
+                    }
+                },
+                "72": {
+                    "name": "7",
+                    "number": "72",
+                    "net": "7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "72"
+                    }
+                },
+                "73": {
+                    "name": "1",
+                    "number": "73",
+                    "net": "1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "73"
+                    }
+                },
+                "74": {
+                    "name": "2",
+                    "number": "74",
+                    "net": "2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "74"
+                    }
+                },
+                "75": {
+                    "name": "143",
+                    "number": "75",
+                    "net": "143",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "75"
+                    }
+                },
+                "76": {
+                    "name": "144",
+                    "number": "76",
+                    "net": "144",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "76"
+                    }
+                },
+                "77": {
+                    "name": "141",
+                    "number": "77",
+                    "net": "141",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "77"
+                    }
+                },
+                "78": {
+                    "name": "142",
+                    "number": "78",
+                    "net": "142",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "78"
+                    }
+                },
+                "79": {
+                    "name": "137",
+                    "number": "79",
+                    "net": "RAM_CE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "79"
+                    }
+                },
+                "80": {
+                    "name": "138",
+                    "number": "80",
+                    "net": "ROM_CE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "80"
+                    }
+                },
+                "81": {
+                    "name": "135",
+                    "number": "81",
+                    "net": "PAGE4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "81"
+                    }
+                },
+                "82": {
+                    "name": "136",
+                    "number": "82",
+                    "net": "PAGE3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "82"
+                    }
+                },
+                "83": {
+                    "name": "132",
+                    "number": "83",
+                    "net": "PAGE0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "83"
+                    }
+                },
+                "84": {
+                    "name": "133",
+                    "number": "84",
+                    "net": "PAGE1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "84"
+                    }
+                },
+                "85": {
+                    "name": "128",
+                    "number": "85",
+                    "net": "PAGE2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "85"
+                    }
+                },
+                "86": {
+                    "name": "129",
+                    "number": "86",
+                    "net": "PAGE5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "86"
+                    }
+                },
+                "87": {
+                    "name": "126",
+                    "number": "87",
+                    "net": "RxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "87"
+                    }
+                },
+                "88": {
+                    "name": "127",
+                    "number": "88",
+                    "net": "TxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "88"
+                    }
+                }
+            }
+        },
+        "gge9f632064dc6a1e59": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "cfca02923da89e6b",
+                "Footprint": "70f4f5fcb23ea21a",
+                "PCB Layer": "Default",
+                "Name": "5AR2ST10",
+                "Designator": "3V3",
+                "Symbol": "94eb853d90cef179",
+                "Supplier": "LCSC",
+                "Manufacturer": "KENTO",
+                "Manufacturer Part": "5AR2ST10",
+                "Supplier Part": "C52721",
+                "Unique ID": "gge9f632064dc6a1e59",
+                "Description": "",
+                "Origin 3D Model Title": "LED-TH_5mm_YG",
+                "3D Model Transform": "214.5665,231.969,0,0,0,0,-7.875,0.001,-137.795",
+                "3D Model": "8b6a0a59e84f48a4bd592fd4cedde9e6|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "LED-TH_5mm_YG",
+                "Group ID": "",
+                "Channel ID": "$1e17",
+                "Reuse Block": "",
+                "DeviceName": "5AR2ST10",
+                "FootprintName": "LED-TH_BD5.8-P2.54-FD"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "+",
+                    "number": "1",
+                    "net": "$1N9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "-",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge311a4f82be5ec70f": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "c4c415fc41eb5714",
+                "Footprint": "f2382a3a65e883d1",
+                "PCB Layer": "Default",
+                "Name": "2k",
+                "Designator": "R2",
+                "Symbol": "d3ddb1876a74d90e",
+                "Unique ID": "gge311a4f82be5ec70f",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e18",
+                "Reuse Block": "",
+                "DeviceName": "2k",
+                "FootprintName": "AXIAL-0.3"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "$1N9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggea85dc671b65c856d": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "9137b67d2296544f",
+                "Footprint": "f2382a3a65e883d1",
+                "PCB Layer": "Default",
+                "Name": "2k",
+                "Designator": "R3",
+                "Symbol": "736c256724265401",
+                "Unique ID": "ggea85dc671b65c856d",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e20",
+                "Reuse Block": "",
+                "DeviceName": "2k",
+                "FootprintName": "AXIAL-0.3"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "$1N11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge60dcb21c7c5c4479": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "9fad71f576c8e13d",
+                "Footprint": "70f4f5fcb23ea21a",
+                "PCB Layer": "Default",
+                "Name": "5AR2ST10",
+                "Designator": "TX1",
+                "Symbol": "0a2b3aa41b434589",
+                "Supplier": "LCSC",
+                "Manufacturer": "KENTO",
+                "Manufacturer Part": "5AR2ST10",
+                "Supplier Part": "C52721",
+                "Unique ID": "gge60dcb21c7c5c4479",
+                "Description": "",
+                "Origin 3D Model Title": "LED-TH_5mm_YG",
+                "3D Model Transform": "214.5665,231.969,0,0,0,0,-7.875,0.001,-137.795",
+                "3D Model": "8b6a0a59e84f48a4bd592fd4cedde9e6|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "LED-TH_5mm_YG",
+                "Group ID": "",
+                "Channel ID": "$1e21",
+                "Reuse Block": "",
+                "DeviceName": "5AR2ST10",
+                "FootprintName": "LED-TH_BD5.8-P2.54-FD"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "+",
+                    "number": "1",
+                    "net": "$1N11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "-",
+                    "number": "2",
+                    "net": "LED_UTx",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge7fb2916127d3cf8d": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "9fad71f576c8e13d",
+                "Footprint": "70f4f5fcb23ea21a",
+                "PCB Layer": "Default",
+                "Name": "5AR2ST10",
+                "Designator": "RX1",
+                "Symbol": "0a2b3aa41b434589",
+                "Supplier": "LCSC",
+                "Manufacturer": "KENTO",
+                "Manufacturer Part": "5AR2ST10",
+                "Supplier Part": "C52721",
+                "Unique ID": "gge7fb2916127d3cf8d",
+                "Description": "",
+                "Origin 3D Model Title": "LED-TH_5mm_YG",
+                "3D Model Transform": "214.5665,231.969,0,0,0,0,-7.875,0.001,-137.795",
+                "3D Model": "8b6a0a59e84f48a4bd592fd4cedde9e6|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "LED-TH_5mm_YG",
+                "Group ID": "",
+                "Channel ID": "$1e22",
+                "Reuse Block": "",
+                "DeviceName": "5AR2ST10",
+                "FootprintName": "LED-TH_BD5.8-P2.54-FD"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "+",
+                    "number": "1",
+                    "net": "$1N12",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "-",
+                    "number": "2",
+                    "net": "LED_URx",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggeeb2bc8a8e4523d3e": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "9137b67d2296544f",
+                "Footprint": "f2382a3a65e883d1",
+                "PCB Layer": "Default",
+                "Name": "2k",
+                "Designator": "R4",
+                "Symbol": "736c256724265401",
+                "Unique ID": "ggeeb2bc8a8e4523d3e",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e23",
+                "Reuse Block": "",
+                "DeviceName": "2k",
+                "FootprintName": "AXIAL-0.3"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "$1N12",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggeebcaff6b87eb06a4": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "c4c415fc41eb5714",
+                "Footprint": "f2382a3a65e883d1",
+                "PCB Layer": "Default",
+                "Name": "2k",
+                "Designator": "R1",
+                "Symbol": "d3ddb1876a74d90e",
+                "Unique ID": "ggeebcaff6b87eb06a4",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e25",
+                "Reuse Block": "",
+                "DeviceName": "2k",
+                "FootprintName": "AXIAL-0.3"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "$1N14",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggeb8cc5c7147d97b5c": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "cfca02923da89e6b",
+                "Footprint": "70f4f5fcb23ea21a",
+                "PCB Layer": "Default",
+                "Name": "5AR2ST10",
+                "Designator": "5V",
+                "Symbol": "94eb853d90cef179",
+                "Supplier": "LCSC",
+                "Manufacturer": "KENTO",
+                "Manufacturer Part": "5AR2ST10",
+                "Supplier Part": "C52721",
+                "Unique ID": "ggeb8cc5c7147d97b5c",
+                "Description": "",
+                "Origin 3D Model Title": "LED-TH_5mm_YG",
+                "3D Model Transform": "214.5665,231.969,0,0,0,0,-7.875,0.001,-137.795",
+                "3D Model": "8b6a0a59e84f48a4bd592fd4cedde9e6|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "LED-TH_5mm_YG",
+                "Group ID": "",
+                "Channel ID": "$1e26",
+                "Reuse Block": "",
+                "DeviceName": "5AR2ST10",
+                "FootprintName": "LED-TH_BD5.8-P2.54-FD"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "+",
+                    "number": "1",
+                    "net": "$1N14",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "-",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge613237169519c5c2": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "913c4edc09069627",
+                "Footprint": "41f10aa4d5b7be1d",
+                "PCB Layer": "Default",
+                "Name": "DC005-2.0MM",
+                "Designator": "DC1",
+                "Symbol": "7be089acf1ce6838",
+                "Supplier": "LCSC",
+                "Manufacturer": "SOFNG",
+                "Manufacturer Part": "DC005-2.0MM",
+                "Supplier Part": "C111567",
+                "Unique ID": "gge613237169519c5c2",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e28",
+                "Reuse Block": "",
+                "DeviceName": "DC005-2.0MM",
+                "FootprintName": "DC-5020"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                }
+            }
+        },
+        "gge6658138656d4a4b0": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "13b5da9b4e17d1ea",
+                "Footprint": "0053beec1f9b605e",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x2",
+                "Designator": "J8",
+                "Symbol": "2a01ece521c539d6",
+                "Supplier Part": "C124375",
+                "Supplier": "LCSC",
+                "Unique ID": "gge6658138656d4a4b0",
+                "Description": "",
+                "Origin 3D Model Title": "HDR-M-2.54_1x2",
+                "3D Model Transform": "200,100,0,0,0,0,0,0,-118.11",
+                "3D Model": "6d5613aac6214ae785f1a03ebca5bad5|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x2",
+                "Group ID": "",
+                "Channel ID": "$1e32",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x2",
+                "FootprintName": "HDR-M-2.54_1X2"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggea2f11833f04ff99b": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "13b5da9b4e17d1ea",
+                "Footprint": "0053beec1f9b605e",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x2",
+                "Designator": "J7",
+                "Symbol": "2a01ece521c539d6",
+                "Supplier Part": "C124375",
+                "Supplier": "LCSC",
+                "Unique ID": "ggea2f11833f04ff99b",
+                "Description": "",
+                "Origin 3D Model Title": "HDR-M-2.54_1x2",
+                "3D Model Transform": "200,100,0,0,0,0,0,0,-118.11",
+                "3D Model": "6d5613aac6214ae785f1a03ebca5bad5|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x2",
+                "Group ID": "",
+                "Channel ID": "$1e35",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x2",
+                "FootprintName": "HDR-M-2.54_1X2"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge6aa9025624192ba6": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "13b5da9b4e17d1ea",
+                "Footprint": "0053beec1f9b605e",
+                "PCB Layer": "Default",
+                "Name": "HDR-M-2.54_1x2",
+                "Designator": "J4",
+                "Symbol": "2a01ece521c539d6",
+                "Supplier Part": "C124375",
+                "Supplier": "LCSC",
+                "Unique ID": "gge6aa9025624192ba6",
+                "Description": "",
+                "Origin 3D Model Title": "HDR-M-2.54_1x2",
+                "3D Model Transform": "200,100,0,0,0,0,0,0,-118.11",
+                "3D Model": "6d5613aac6214ae785f1a03ebca5bad5|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "HDR-M-2.54_1x2",
+                "Group ID": "",
+                "Channel ID": "$1e36",
+                "Reuse Block": "",
+                "DeviceName": "HDR-M-2.54_1x2",
+                "FootprintName": "HDR-M-2.54_1X2"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "$1N2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge35422d469b3f0a16": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "cd2af85f15b45a33",
+                "Footprint": "840d5114b71a38b1",
+                "PCB Layer": "Default",
+                "Name": "Header-Female-2.54_2x22",
+                "Designator": "J3",
+                "Symbol": "1cf3b465b9bbe4de",
+                "Manufacturer": "BOOMELE",
+                "Manufacturer Part": "2.54mm 2*20PFemale header",
+                "image": "//image.lceda.cn/szlcsc/C50982.jpg",
+                "Supplier Part": "C50982",
+                "Unique ID": "gge35422d469b3f0a16",
+                "Description": "",
+                "license": "https://www.gnu.org/licenses/lgpl-2.1.html",
+                "Group ID": "",
+                "Channel ID": "$1e38",
+                "Reuse Block": "",
+                "DeviceName": "2.54mm 2*20PFemale header",
+                "FootprintName": "PIN_HEADER_STRAIGHT_2X22_PITCH2.54MM"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "3",
+                    "number": "3",
+                    "net": "58",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "4",
+                    "number": "4",
+                    "net": "55",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "5",
+                    "number": "5",
+                    "net": "54",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "6",
+                    "number": "6",
+                    "net": "53",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "7",
+                    "number": "7",
+                    "net": "52",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "8",
+                    "number": "8",
+                    "net": "51",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "9",
+                    "number": "9",
+                    "net": "50",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "10",
+                    "number": "10",
+                    "net": "49",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "11",
+                    "number": "11",
+                    "net": "46",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "12",
+                    "number": "12",
+                    "net": "44",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "13",
+                    "number": "13",
+                    "net": "43",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "14",
+                    "number": "14",
+                    "net": "42",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "15",
+                    "number": "15",
+                    "net": "39",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "16",
+                    "number": "16",
+                    "net": "38",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "17",
+                    "number": "17",
+                    "net": "34",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "18",
+                    "number": "18",
+                    "net": "33",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "19",
+                    "number": "19",
+                    "net": "32",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "20",
+                    "number": "20",
+                    "net": "31",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                },
+                "21": {
+                    "name": "21",
+                    "number": "21",
+                    "net": "30",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "21"
+                    }
+                },
+                "22": {
+                    "name": "22",
+                    "number": "22",
+                    "net": "28",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "22"
+                    }
+                },
+                "23": {
+                    "name": "23",
+                    "number": "23",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "23"
+                    }
+                },
+                "24": {
+                    "name": "24",
+                    "number": "24",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "24"
+                    }
+                },
+                "25": {
+                    "name": "25",
+                    "number": "25",
+                    "net": "11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "25"
+                    }
+                },
+                "26": {
+                    "name": "26",
+                    "number": "26",
+                    "net": "10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "26"
+                    }
+                },
+                "27": {
+                    "name": "27",
+                    "number": "27",
+                    "net": "7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "27"
+                    }
+                },
+                "28": {
+                    "name": "28",
+                    "number": "28",
+                    "net": "3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "28"
+                    }
+                },
+                "29": {
+                    "name": "29",
+                    "number": "29",
+                    "net": "2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "29"
+                    }
+                },
+                "30": {
+                    "name": "30",
+                    "number": "30",
+                    "net": "1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "30"
+                    }
+                },
+                "31": {
+                    "name": "31",
+                    "number": "31",
+                    "net": "144",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "31"
+                    }
+                },
+                "32": {
+                    "name": "32",
+                    "number": "32",
+                    "net": "143",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "32"
+                    }
+                },
+                "33": {
+                    "name": "33",
+                    "number": "33",
+                    "net": "142",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "33"
+                    }
+                },
+                "34": {
+                    "name": "34",
+                    "number": "34",
+                    "net": "141",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "34"
+                    }
+                },
+                "35": {
+                    "name": "35",
+                    "number": "35",
+                    "net": "ROM_CE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "35"
+                    }
+                },
+                "36": {
+                    "name": "36",
+                    "number": "36",
+                    "net": "RAM_CE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "36"
+                    }
+                },
+                "37": {
+                    "name": "37",
+                    "number": "37",
+                    "net": "PAGE3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "37"
+                    }
+                },
+                "38": {
+                    "name": "38",
+                    "number": "38",
+                    "net": "PAGE4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "38"
+                    }
+                },
+                "39": {
+                    "name": "39",
+                    "number": "39",
+                    "net": "PAGE1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "39"
+                    }
+                },
+                "40": {
+                    "name": "40",
+                    "number": "40",
+                    "net": "PAGE0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "40"
+                    }
+                },
+                "41": {
+                    "name": "41",
+                    "number": "41",
+                    "net": "PAGE5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "41"
+                    }
+                },
+                "42": {
+                    "name": "42",
+                    "number": "42",
+                    "net": "PAGE2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "42"
+                    }
+                },
+                "43": {
+                    "name": "43",
+                    "number": "43",
+                    "net": "TxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "43"
+                    }
+                },
+                "44": {
+                    "name": "44",
+                    "number": "44",
+                    "net": "RxD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "44"
+                    }
+                }
+            }
+        },
+        "gge498a77e562dd017c": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "3104244133e66ad8",
+                "Footprint": "f2382a3a65e883d1",
+                "PCB Layer": "Default",
+                "Name": "10k",
+                "Designator": "R5",
+                "Symbol": "aa1a01f64e6e46dd",
+                "Unique ID": "gge498a77e562dd017c",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e39",
+                "Reuse Block": "",
+                "DeviceName": "10k",
+                "FootprintName": "AXIAL-0.3"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "$1N17",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "$1N2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggeb16c68d5a736512b": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "db25167b46abc30d",
+                "Footprint": "92866978dfd9f852",
+                "PCB Layer": "Default",
+                "Name": "AS6C4008-55PCN",
+                "Designator": "U4",
+                "Symbol": "05eb770f7b7acccd",
+                "Unique ID": "ggeb16c68d5a736512b",
+                "Description": "",
+                "Origin 3D Model Title": "PDIP-32_L42.0-W13.7-H5.1-P2.54-LS15.2-BL",
+                "3D Model Transform": "1653.54,625.1956,0,0,0,0,0,0,-118.11",
+                "3D Model": "1e831986f92e479b891a64b99712ff4d|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "PDIP-32_L42.0-W13.7-H5.1-P2.54-LS15.2-BL",
+                "Group ID": "",
+                "Channel ID": "$1e40",
+                "Reuse Block": "",
+                "DeviceName": "AS6C4008-55PCN",
+                "FootprintName": "PDIP-32_L42.0-W13.7-P2.54-LS15.2-BL"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "A18",
+                    "number": "1",
+                    "net": "PAGE6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "A16",
+                    "number": "2",
+                    "net": "PAGE4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "A14",
+                    "number": "3",
+                    "net": "PAGE2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "A12",
+                    "number": "4",
+                    "net": "PAGE0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "A7",
+                    "number": "5",
+                    "net": "CPU_A7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "A6",
+                    "number": "6",
+                    "net": "CPU_A6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "A5",
+                    "number": "7",
+                    "net": "CPU_A5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "A4",
+                    "number": "8",
+                    "net": "CPU_A4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "A3",
+                    "number": "9",
+                    "net": "CPU_A3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "A2",
+                    "number": "10",
+                    "net": "CPU_A2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "A1",
+                    "number": "11",
+                    "net": "CPU_A1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "A0",
+                    "number": "12",
+                    "net": "CPU_A0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "DQ0",
+                    "number": "13",
+                    "net": "CPU_D0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "DQ1",
+                    "number": "14",
+                    "net": "CPU_D1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "DQ2",
+                    "number": "15",
+                    "net": "CPU_D2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "VSS",
+                    "number": "16",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "DQ3",
+                    "number": "17",
+                    "net": "CPU_D3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "DQ4",
+                    "number": "18",
+                    "net": "CPU_D4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "DQ5",
+                    "number": "19",
+                    "net": "CPU_D5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "DQ6",
+                    "number": "20",
+                    "net": "CPU_D6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                },
+                "21": {
+                    "name": "DQ7",
+                    "number": "21",
+                    "net": "CPU_D7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "21"
+                    }
+                },
+                "22": {
+                    "name": "CE",
+                    "number": "22",
+                    "net": "RAM_CE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "22"
+                    }
+                },
+                "23": {
+                    "name": "A10",
+                    "number": "23",
+                    "net": "CPU_A10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "23"
+                    }
+                },
+                "24": {
+                    "name": "OE",
+                    "number": "24",
+                    "net": "OE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "24"
+                    }
+                },
+                "25": {
+                    "name": "A11",
+                    "number": "25",
+                    "net": "CPU_A11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "25"
+                    }
+                },
+                "26": {
+                    "name": "A9",
+                    "number": "26",
+                    "net": "CPU_A9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "26"
+                    }
+                },
+                "27": {
+                    "name": "A8",
+                    "number": "27",
+                    "net": "CPU_A8",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "27"
+                    }
+                },
+                "28": {
+                    "name": "A13",
+                    "number": "28",
+                    "net": "PAGE1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "28"
+                    }
+                },
+                "29": {
+                    "name": "WE",
+                    "number": "29",
+                    "net": "WE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "29"
+                    }
+                },
+                "30": {
+                    "name": "A17",
+                    "number": "30",
+                    "net": "PAGE5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "30"
+                    }
+                },
+                "31": {
+                    "name": "A15",
+                    "number": "31",
+                    "net": "PAGE3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "31"
+                    }
+                },
+                "32": {
+                    "name": "VCC",
+                    "number": "32",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "32"
+                    }
+                }
+            }
+        },
+        "gged28d36e1c0d44659": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "f589c3b7a8ed831b",
+                "Footprint": "92866978dfd9f852",
+                "PCB Layer": "Default",
+                "Name": "SST39SF040-70-4C-PHE_C220176",
+                "Designator": "U3",
+                "Symbol": "8c8d2a850a051ca9",
+                "Supplier": "LCSC",
+                "Supplier Part": "C220176",
+                "Manufacturer": "Microchip Tech",
+                "Manufacturer Part": "SST39SF040-70-4C-PHE",
+                "Unique ID": "gged28d36e1c0d44659",
+                "Description": "",
+                "Origin 3D Model Title": "PDIP-32_L42.0-W13.7-H5.1-P2.54-LS15.2-BL",
+                "3D Model Transform": "1653.54,625.1956,0,0,0,0,0,0,-118.11",
+                "3D Model": "1e831986f92e479b891a64b99712ff4d|0819f05c4eef4c71ace90d822a990e87",
+                "3D Model Title": "PDIP-32_L42.0-W13.7-H5.1-P2.54-LS15.2-BL",
+                "Group ID": "",
+                "Channel ID": "$1e41",
+                "Reuse Block": "",
+                "DeviceName": "SST39SF040-70-4C-PHE",
+                "FootprintName": "PDIP-32_L42.0-W13.7-P2.54-LS15.2-BL"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "A18",
+                    "number": "1",
+                    "net": "PAGE6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "A16",
+                    "number": "2",
+                    "net": "PAGE4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "A15",
+                    "number": "3",
+                    "net": "PAGE3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "A12",
+                    "number": "4",
+                    "net": "PAGE0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "A7",
+                    "number": "5",
+                    "net": "CPU_A7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "A6",
+                    "number": "6",
+                    "net": "CPU_A6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "A5",
+                    "number": "7",
+                    "net": "CPU_A5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "A4",
+                    "number": "8",
+                    "net": "CPU_A4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "A3",
+                    "number": "9",
+                    "net": "CPU_A3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "A2",
+                    "number": "10",
+                    "net": "CPU_A2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "A1",
+                    "number": "11",
+                    "net": "CPU_A1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "A0",
+                    "number": "12",
+                    "net": "CPU_A0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "DQ0",
+                    "number": "13",
+                    "net": "CPU_D0",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "DQ1",
+                    "number": "14",
+                    "net": "CPU_D1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                },
+                "15": {
+                    "name": "DQ2",
+                    "number": "15",
+                    "net": "CPU_D2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "15"
+                    }
+                },
+                "16": {
+                    "name": "VSS",
+                    "number": "16",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "16"
+                    }
+                },
+                "17": {
+                    "name": "DQ3",
+                    "number": "17",
+                    "net": "CPU_D3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "17"
+                    }
+                },
+                "18": {
+                    "name": "DQ4",
+                    "number": "18",
+                    "net": "CPU_D4",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "18"
+                    }
+                },
+                "19": {
+                    "name": "DQ5",
+                    "number": "19",
+                    "net": "CPU_D5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "19"
+                    }
+                },
+                "20": {
+                    "name": "DQ6",
+                    "number": "20",
+                    "net": "CPU_D6",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "20"
+                    }
+                },
+                "21": {
+                    "name": "DQ7",
+                    "number": "21",
+                    "net": "CPU_D7",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "21"
+                    }
+                },
+                "22": {
+                    "name": "CE#",
+                    "number": "22",
+                    "net": "ROM_CE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "22"
+                    }
+                },
+                "23": {
+                    "name": "A10",
+                    "number": "23",
+                    "net": "CPU_A10",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "23"
+                    }
+                },
+                "24": {
+                    "name": "OE#",
+                    "number": "24",
+                    "net": "OE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "24"
+                    }
+                },
+                "25": {
+                    "name": "A11",
+                    "number": "25",
+                    "net": "CPU_A11",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "25"
+                    }
+                },
+                "26": {
+                    "name": "A9",
+                    "number": "26",
+                    "net": "CPU_A9",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "26"
+                    }
+                },
+                "27": {
+                    "name": "A8",
+                    "number": "27",
+                    "net": "CPU_A8",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "27"
+                    }
+                },
+                "28": {
+                    "name": "A13",
+                    "number": "28",
+                    "net": "PAGE1",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "28"
+                    }
+                },
+                "29": {
+                    "name": "A14",
+                    "number": "29",
+                    "net": "PAGE2",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "29"
+                    }
+                },
+                "30": {
+                    "name": "A17",
+                    "number": "30",
+                    "net": "PAGE5",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "30"
+                    }
+                },
+                "31": {
+                    "name": "WE#",
+                    "number": "31",
+                    "net": "WE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "31"
+                    }
+                },
+                "32": {
+                    "name": "VDD",
+                    "number": "32",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "32"
+                    }
+                }
+            }
+        },
+        "ggeb4693cfd16d534cd": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "1f53dbd9aa8f60e9",
+                "Footprint": "54d616aeae33209b",
+                "PCB Layer": "Default",
+                "Name": "100nF",
+                "Designator": "C1",
+                "Symbol": "f7696ab492b5ba28",
+                "Unique ID": "ggeb4693cfd16d534cd",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e42",
+                "Reuse Block": "",
+                "DeviceName": "100nF",
+                "FootprintName": "C_DISC_D5.0MM_W2.5MM_P2.50MM"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggeae4662bd4acce57e": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "1f53dbd9aa8f60e9",
+                "Footprint": "54d616aeae33209b",
+                "PCB Layer": "Default",
+                "Name": "100nF",
+                "Designator": "C3",
+                "Symbol": "f7696ab492b5ba28",
+                "Unique ID": "ggeae4662bd4acce57e",
+                "Description": "",
+                "Group ID": "",
+                "Channel ID": "$1e43",
+                "Reuse Block": "",
+                "DeviceName": "100nF",
+                "FootprintName": "C_DISC_D5.0MM_W2.5MM_P2.50MM"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "5V",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "ggeb597da53db11e2ff": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "8fdce71afbb8b7e4",
+                "Footprint": "4ee42137ec565186",
+                "PCB Layer": "Default",
+                "Name": "100nF",
+                "Designator": "C4",
+                "Symbol": "f7696ab492b5ba28",
+                "Unique ID": "ggeb597da53db11e2ff",
+                "Description": "",
+                "license": "https://www.gnu.org/licenses/lgpl-2.1.html",
+                "Group ID": "",
+                "Channel ID": "$1e44",
+                "Reuse Block": "",
+                "DeviceName": "100nF",
+                "FootprintName": "C_DISC_D5.0MM_W2.5MM_P2.50MM"
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GND",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "3V3",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        }
+    },
+    "designRule": {
+        "trackPhysics": {
+            "copperThickness1oz": {
+                "name": "copperThickness1oz",
+                "isDefault": true,
+                "unit": "mm",
+                "strokeValue": {
+                    "common": {
+                        "min": 0.127,
+                        "max": 2.54,
+                        "default": 0.254
+                    }
+                }
+            },
+            "copperThickness2oz": {
+                "name": "copperThickness2oz",
+                "isDefault": false,
+                "unit": "mm",
+                "strokeValue": {
+                    "common": {
+                        "min": 0.203,
+                        "max": 2.54,
+                        "default": 0.254
+                    }
+                }
+            }
+        },
+        "netRule": {
+            "1": {
+                "net": "1",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "2": {
+                "net": "2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "3": {
+                "net": "3",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "7": {
+                "net": "7",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "10": {
+                "net": "10",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "11": {
+                "net": "11",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "28": {
+                "net": "28",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "30": {
+                "net": "30",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "31": {
+                "net": "31",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "32": {
+                "net": "32",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "33": {
+                "net": "33",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "34": {
+                "net": "34",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "38": {
+                "net": "38",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "39": {
+                "net": "39",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "42": {
+                "net": "42",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "43": {
+                "net": "43",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "44": {
+                "net": "44",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "46": {
+                "net": "46",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "49": {
+                "net": "49",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "50": {
+                "net": "50",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "51": {
+                "net": "51",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "52": {
+                "net": "52",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "53": {
+                "net": "53",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "54": {
+                "net": "54",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "55": {
+                "net": "55",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "58": {
+                "net": "58",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "141": {
+                "net": "141",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "142": {
+                "net": "142",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "143": {
+                "net": "143",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "144": {
+                "net": "144",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N1": {
+                "net": "$1N1",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N2": {
+                "net": "$1N2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "TxD": {
+                "net": "TxD",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "RxD": {
+                "net": "RxD",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "GND": {
+                "net": "GND",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "D-": {
+                "net": "D-",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "D+": {
+                "net": "D+",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N9": {
+                "net": "$1N9",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "LED_UTx": {
+                "net": "LED_UTx",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N11": {
+                "net": "$1N11",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N12": {
+                "net": "$1N12",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "LED_URx": {
+                "net": "LED_URx",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N14": {
+                "net": "$1N14",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "5V": {
+                "net": "5V",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "$1N17": {
+                "net": "$1N17",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_RESET": {
+                "net": "CPU_RESET",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_PHI2O": {
+                "net": "CPU_PHI2O",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_SOB": {
+                "net": "CPU_SOB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_PHI2": {
+                "net": "CPU_PHI2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_BE": {
+                "net": "CPU_BE",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_RWB": {
+                "net": "CPU_RWB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D0": {
+                "net": "CPU_D0",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D1": {
+                "net": "CPU_D1",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D2": {
+                "net": "CPU_D2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D3": {
+                "net": "CPU_D3",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D4": {
+                "net": "CPU_D4",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D5": {
+                "net": "CPU_D5",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D6": {
+                "net": "CPU_D6",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_D7": {
+                "net": "CPU_D7",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A15": {
+                "net": "CPU_A15",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A14": {
+                "net": "CPU_A14",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A13": {
+                "net": "CPU_A13",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A12": {
+                "net": "CPU_A12",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_VPB": {
+                "net": "CPU_VPB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_RDY": {
+                "net": "CPU_RDY",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_PHI1O": {
+                "net": "CPU_PHI1O",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_IRQB": {
+                "net": "CPU_IRQB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_MLB": {
+                "net": "CPU_MLB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_NMIB": {
+                "net": "CPU_NMIB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_SYNC": {
+                "net": "CPU_SYNC",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "3V3": {
+                "net": "3V3",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A0": {
+                "net": "CPU_A0",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A1": {
+                "net": "CPU_A1",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A2": {
+                "net": "CPU_A2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A3": {
+                "net": "CPU_A3",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A4": {
+                "net": "CPU_A4",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A5": {
+                "net": "CPU_A5",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A6": {
+                "net": "CPU_A6",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A7": {
+                "net": "CPU_A7",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A8": {
+                "net": "CPU_A8",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A9": {
+                "net": "CPU_A9",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A10": {
+                "net": "CPU_A10",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "CPU_A11": {
+                "net": "CPU_A11",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "OE": {
+                "net": "OE",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "WE": {
+                "net": "WE",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE6": {
+                "net": "PAGE6",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "RAM_CE": {
+                "net": "RAM_CE",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "ROM_CE": {
+                "net": "ROM_CE",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE4": {
+                "net": "PAGE4",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE3": {
+                "net": "PAGE3",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE0": {
+                "net": "PAGE0",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE1": {
+                "net": "PAGE1",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE2": {
+                "net": "PAGE2",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "PAGE5": {
+                "net": "PAGE5",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            }
+        }
+    },
+    "differentialPair": {},
+    "netClass": {},
+    "equalLengthNetGroup": {},
+    "differentialPairGroups": {}
+}
