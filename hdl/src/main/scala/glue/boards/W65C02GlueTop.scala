@@ -119,7 +119,12 @@ case class BoardConfig(
     // pin tri-stated (the default here); the CoreEP4CE6 carrier has no pull-up anywhere on the
     // net, and on a bring-up board with no WAI in its firmware, driving it beats letting the
     // CPU's input float.
-    drivesRdy: Boolean = false
+    drivesRdy: Boolean = false,
+    // False on boards that tie the CPU's SOB pin straight to ground rather than routing it to the
+    // CPLD, which elides the port instead of leaving Quartus to place an output that reaches
+    // nothing. Harmless to tie low: a *negative transition* sets V, and the datasheet (3.12) calls
+    // SOB "not recommended in new system design" anyway.
+    drivesSob: Boolean = true
 ) {
   def hasBootRom: Boolean = bootRomPort.isDefined
 }
@@ -130,6 +135,38 @@ object BoardConfig {
   def epm570(bootRom: () => BootRom = () => new UfmBootRom(new AlteraUfmWordPort)) = BoardConfig(
     refFreq = 60 MHz, lowTicks = 4, highTicksFast = 4, highTicksSlow = 6,
     bootRomPort = Some(bootRom)
+  )
+
+  // EPM1270T144C5N. Same MAX II family as the EPM570 and so the same 8192-bit UFM boot ROM, but
+  // 1270 LEs against 570 -- which is what makes the things the EPM570 could not afford (a UART
+  // FIFO, the UFM word cache, header I/O decode) possible rather than mutually exclusive.
+  //
+  // Tick counts, against this board's own parts rather than the EPM570's:
+  //   - 50MHz from X1 on pin 18 (GCLK0), so 20ns a tick. lowTicks = 4 (80ns) clears tPWL's 63ns
+  //     and tADS's 40ns plus decode comfortably -- more headroom than the EPM570 has at 60MHz.
+  //   - highTicksFast = 4 (80ns) against tPWH's 62ns; the SRAM is an IS61WV5128-10 (10ns), so the
+  //     access itself is nothing inside that window.
+  //   - highTicksSlow = 5, not 6: the Flash is an SST39LF040-**55**, where every other board here
+  //     has a 70ns part. 55ns access + the CPU's 15ns tDSR + ~8ns strobe delay = 78ns, so 5 ticks
+  //     (100ns) is honest where 4 (80ns) would leave 2ns.
+  // Net effect: an 8-tick 160ns (6.25MHz) SRAM/IO cycle and a 9-tick 180ns (5.56MHz) Flash cycle.
+  // That is slower than the EPM570's 7.5MHz purely because the oscillator is 50MHz rather than
+  // 60MHz; X1 is a 4-pin can, so fitting a 60MHz part would reach the same 7.5MHz if the C5
+  // closes timing there.
+  //
+  // Board-specific wiring, all of it read off Netlist_65c02-epm1270:
+  //   - No flow control: the MCP2221A's RTS#/CTS# are not brought out at all (only URX, UTX and
+  //     RST#), exactly as on the CoreEP4CE6 carrier.
+  //   - drivesSob = false: U1.36 (SOB) is tied to 0V on the PCB.
+  //   - drivesRdy stays false, but *not* because a pull-up is fitted -- there is no resistor on
+  //     CPU_RDY at all. The pin is reserved as a tri-stated input with the CPLD's own weak
+  //     pull-up enabled instead (see this board's .qsf), which holds RDY high without a driver
+  //     fight and so leaves WAI working, unlike the CoreEP4CE6's push-pull workaround.
+  def epm1270(bootRom: () => BootRom = () => new UfmBootRom(new AlteraUfmWordPort)) = BoardConfig(
+    refFreq = 50 MHz, lowTicks = 4, highTicksFast = 4, highTicksSlow = 5,
+    bootRomPort = Some(bootRom),
+    hasFlowControl = false,
+    drivesSob = false
   )
 
   // MAX 10 10M02SCE144 / 10M04SCE144. 50MHz, and no boot ROM: the SC parts cannot
@@ -184,7 +221,7 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     val cpuRdy  = cfg.drivesRdy generate (out Bool()) // CPU_RDY
     val cpuIrqB = out Bool()                    // CPU_IRQB
     val cpuNmiB = out Bool()                    // CPU_NMIB
-    val cpuSob  = out Bool()                    // CPU_SOB  (set overflow, unused -> high)
+    val cpuSob  = cfg.drivesSob generate (out Bool()) // CPU_SOB (set overflow, unused -> high)
 
     // ---- SRAM (U2) / Flash (U4) control ----
     val sramCeN  = out Bool()                   // SRAM_CE#
@@ -429,7 +466,7 @@ class W65C02GlueTop(cfg: BoardConfig) extends Component {
     if (cfg.drivesRdy) io.cpuRdy := True
     io.cpuIrqB := True
     io.cpuNmiB := True
-    io.cpuSob  := True
+    if (cfg.drivesSob) io.cpuSob := True
   }
 }
 
@@ -440,6 +477,8 @@ object W65C02GlueTopVerilog extends App {
     .generate(new W65C02GlueTop(BoardConfig.epm570()))
   SpinalConfig(mode = Verilog, targetDirectory = "boards/10m02sce144/generated")
     .generate(new W65C02GlueTop(BoardConfig.max10))
+  SpinalConfig(mode = Verilog, targetDirectory = "boards/epm1270t144c5/generated")
+    .generate(new W65C02GlueTop(BoardConfig.epm1270()))
 }
 
 // The CoreEP4CE6 target is generated separately because, unlike every other board, its boot ROM

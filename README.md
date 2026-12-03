@@ -229,6 +229,7 @@ boards/epm570t100c5/            Quartus project for the primary board (EPM570T10
                                 plus its generated/ Verilog, .sdc and bootloader.mif
 boards/10m02sce144/             Quartus project (device: MAX10 10M02SCE144)
 boards/10m04sce144/             Quartus project for the 10M04SCE144 board (see Boards below)
+boards/epm1270t144c5/           Quartus project for the EPM1270T144C5N board
 boards/coreep4ce6/              Quartus project for the CoreEP4CE6 bring-up test bed
 boards/10m02sce144-bootstrap/   Quartus project for BootstrapTop (see Bootstrap below)
 firmware/w65c02/                cc65 (ca65/ld65) sources that run ON the W65C02, not the FPGA
@@ -246,6 +247,7 @@ board's netlist.
 | `boards/epm570t100c5/` **(primary)** | EPM570T100C5 | TQFP-100 | `Netlist_PCB1_2026-11-18.enet` |
 | `boards/10m02sce144/` | 10M02SCE144C8G | TQFP-144 | `Netlist_w65c02-10m02sce144.enet` |
 | `boards/10m04sce144/` | 10M04SCE144C8G | EQFP-144 | `Netlist_w65c02-10m04sce144.enet` |
+| `boards/epm1270t144c5/` | EPM1270T144C5N | TQFP-144 | `Netlist_65c02-epm1270.enet` |
 | `boards/coreep4ce6/` *(test bed)* | EP4CE6E22C8 | EQFP-144 | `Netlist_CoreEP4CE6_Test.enet` |
 
 The **EPM570T100C5** (a MAX II CPLD) is now the primary target and the two MAX 10
@@ -267,6 +269,49 @@ LEs (92%)**, UFM 1/1, 51/76 pins, worst setup **+2.584ns** and worst hold
 **+1.403ns** against the 16.667ns clock, fully constrained for both. Closing
 60MHz on the C5 *requires* the `pageTable`/`overlayOn` multicycle in that board's
 `.sdc` -- held to a single period those paths miss by -2.447ns.
+
+`boards/epm1270t144c5/` is the same architecture on a bigger MAX II: 1270 LEs
+against the EPM570's 570, in a 144-pin package. The design fits unchanged --
+**522/1270 LEs (41%)**, UFM 1/1, 48/116 pins, worst setup +2.166ns and worst hold
++1.415ns against the 20ns clock, fully constrained for both -- and the extra
+logic is the point. The things that were mutually exclusive on the EPM570 (a UART
+FIFO, `UfmBootRom`'s word cache, header I/O decode) all fit here at once, with
+roughly 750 LEs still spare. The board itself also carries far more: 58 spare I/O
+on headers J1-J3, four user LEDs on pins 67-70, and an SD socket on J5.
+
+Differences from the EPM570, all carried by `BoardConfig.epm1270`:
+
+- **50MHz** (X1, pin 18) rather than 60MHz, which costs CPU speed: a 160ns
+  (6.25MHz) SRAM cycle where the EPM570 manages 133ns (7.5MHz). X1 is a 4-pin
+  can, so a 60MHz part in the same footprint would recover it -- but note this
+  device's critical path is ~3.7ns longer than the EPM570's (17.8ns against
+  14.1ns, from the slacks above), so 60MHz would not close here without work.
+- `highTicksSlow` **5, not 6**: the Flash is an SST39LF040-**55**, where every
+  other board here has a 70ns part. 55ns + 15ns tDSR + ~8ns strobe delay = 78ns,
+  so five 20ns ticks (100ns) is honest where four (80ns) would leave 2ns.
+- **No flow control**: the MCP2221A brings out only URX, UTX and RST#.
+- **`drivesSob = false`**: U1.36 (SOB) is tied to 0V on the PCB rather than
+  routed to the CPLD, so the port is elided instead of driving nothing. Harmless
+  -- a *negative transition* sets V, and the datasheet (3.12) calls SOB "not
+  recommended in new system design".
+- **`CPU_RDY` has no pull-up resistor at all**, unlike the EPM570's R11. Rather
+  than driving it push-pull as the CoreEP4CE6 does -- which fights the CPU the
+  moment firmware executes `WAI`, since RDY is bidirectional -- pin 139 is
+  reserved as a tri-stated input with the CPLD's own programmable weak pull-up
+  enabled. Verified honoured in the fitter's pin report (`Weak Pull Up: On`,
+  user-assigned), so **`WAI` keeps working on this board**, which it cannot on
+  the test bed.
+
+Before populating that board: **its MCP2221A is powered from VBUS**, so `VDD` is
+5V and `VUSB` sits on its own decoupled net -- the datasheet's 5V configuration.
+Its `UTX` therefore drives 5V into pin 12 of a MAX II whose VCCIO is 3.3V and
+which is not 5V tolerant. Only that one signal is affected (`URX` and `RST#` are
+CPLD-driven, and 3.3V clears the MCP's 0.55xVDD input threshold). The fix is the
+datasheet's 3.3V configuration -- `VDD` to 3V3 and `VUSB` tied to `VDD` -- which
+on a bare board is a cut and a link; the activity LEDs keep working either way,
+since their anodes stay on VBUS through 680R and a 3.3V high sits below a red
+LED's forward voltage. Alternatively leave U5 unpopulated and use a 3.3V
+USB-serial dongle on J3.19/J3.21, which carry the same two signals.
 
 `boards/coreep4ce6/` is a **bring-up test bed**, not a product: a Waveshare
 CoreEP4CE6 (EP4CE6E22C8, Cyclone IV E) on a carrier that reproduces the same
@@ -380,9 +425,9 @@ check.
 | `sbt bootRomNoFlash` | `firmware/w65c02/bootloader-noflash.bin`, `-DNOFLASH=1`, for a board with an empty socket |
 | `sbt ufmMif` | `boards/epm570t100c5/bootloader.mif`, through `bin2mif.py` |
 | `sbt "appImage monitor.s"` | `firmware/w65c02/monitor.bin`, a 4096-byte application image |
-| `sbt generateEpm570` | `boards/epm570t100c5/generated/` -- and the MAX 10 board's, see below |
+| `sbt generateGlue` | Verilog for the EPM570, EPM1270 and 10M02SCE144, from one generator object |
 | `sbt generateCoreEp4ce6` | `boards/coreep4ce6/generated/`, after assembling the boot ROM it embeds |
-| `sbt fitEpm570` | full Quartus compile; depends on `ufmMif`, because Quartus initialises the UFM from it |
+| `sbt fitEpm570`, `sbt fitEpm1270` | full Quartus compile; depend on `ufmMif`, because Quartus initialises the UFM from it |
 | `sbt fitCoreEp4ce6` | ditto for the test bed -- 26s from clean, including firmware and generation |
 | `sbt programCoreEp4ce6` | configures the FPGA over USB-Blaster |
 | `sbt "bringUp monitor.s"` | assembles, configures, and loads over serial -- 7s to a live prompt |
@@ -408,10 +453,10 @@ sbt -DserialPort=/dev/ttyUSB0 "bringUp monitor.s"
 
 ### The MAX 10 boards
 
-These have no tasks of their own: they predate the current work, and the EPM570
-is the primary board now (see [Boards](#boards)). `generateEpm570` already emits
-their Verilog as a side effect, because a single generator object covers both
-configurations:
+These have no fit task of their own: they predate the current work, and the
+EPM570 is the primary board now (see [Boards](#boards)). `generateGlue` already
+emits their Verilog, because a single generator object covers every board whose
+boot ROM is not a generation-time input:
 
 ```
 sbt "hdl/runMain glue.boards.W65C02GlueTopVerilog"

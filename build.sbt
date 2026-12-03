@@ -36,9 +36,9 @@ lazy val hdl = (project in file("hdl"))
 //   sbt bootRomNoFlash            firmware/w65c02/bootloader-noflash.bin
 //   sbt ufmMif                    boards/epm570t100c5/bootloader.mif
 //   sbt "appImage monitor.s"      firmware/w65c02/monitor.bin  (4096 bytes)
-//   sbt generateEpm570            boards/epm570t100c5/generated/
+//   sbt generateGlue              Verilog: EPM570, EPM1270 and 10M02SCE144
 //   sbt generateCoreEp4ce6        boards/coreep4ce6/generated/  (needs the boot ROM)
-//   sbt fitEpm570                 Quartus compile + fit/timing summary
+//   sbt fitEpm570 / fitEpm1270    Quartus compile + fit/timing summary
 //   sbt fitCoreEp4ce6             ditto
 //   sbt programCoreEp4ce6         configure the FPGA over USB-Blaster
 //   sbt "bringUp monitor.s"       configure, then load the image over serial
@@ -65,11 +65,12 @@ ThisBuild / serialPort := sys.props.getOrElse("serialPort", "/dev/ttyACM0")
 
 lazy val bootRomFlash       = taskKey[File]("1KB boot ROM that probes Flash (EPM570 UFM)")
 lazy val bootRomNoFlash     = taskKey[File]("1KB boot ROM for a board with no Flash fitted")
-lazy val ufmMif             = taskKey[File]("bootloader.mif compiled into the EPM570 POF")
+lazy val ufmMif             = taskKey[Seq[File]]("bootloader.mif for each UFM-boot board")
 lazy val appImage           = inputKey[File]("4096-byte application image from a firmware source")
-lazy val generateEpm570     = taskKey[Unit]("generate Verilog for the EPM570 (and, from the same\n  generator object, the 10M02SCE144) board")
+lazy val generateGlue       = taskKey[Unit]("generate Verilog for the EPM570, EPM1270 and 10M02SCE144 from one generator object")
 lazy val generateCoreEp4ce6 = taskKey[Unit]("generate Verilog for the CoreEP4CE6 test bed")
-lazy val fitEpm570          = taskKey[Unit]("full Quartus compile of the EPM570 board")
+lazy val fitEpm570          = taskKey[Unit]("full Quartus compile of the EPM570T100C5 board")
+lazy val fitEpm1270         = taskKey[Unit]("full Quartus compile of the EPM1270T144C5 board")
 lazy val fitCoreEp4ce6      = taskKey[Unit]("full Quartus compile of the CoreEP4CE6 test bed")
 lazy val programCoreEp4ce6  = taskKey[Unit]("configure the CoreEP4CE6's FPGA over JTAG")
 lazy val bringUp            = inputKey[Unit]("configure the FPGA, then load an image over serial")
@@ -144,19 +145,23 @@ bootRomNoFlash := {
            Seq("NOFLASH=1"), Seq("bootloader.s"), streams.value.log)
 }
 
+// Both MAX II boards take the same image, but each Quartus project reads bootloader.mif relative
+// to its own directory, so it is generated once per board rather than shared by path.
 ufmMif := {
   val base = (ThisBuild / baseDirectory).value
   val bin  = bootRomFlash.value
-  val mif  = base / "boards" / "epm570t100c5" / "bootloader.mif"
   val log  = streams.value.log
-  if (staleAgainst(mif, Seq(bin))) {
-    val cmd = Seq("python3", (firmwareDir(base) / "bin2mif.py").getAbsolutePath,
-                  bin.getAbsolutePath, mif.getAbsolutePath)
-    log.info(cmd.mkString(" "))
-    val rc = Process(cmd) ! ProcessLogger(l => log.info(l), l => log.error(l))
-    if (rc != 0) sys.error(s"bin2mif.py failed (exit $rc)")
+  Seq("epm570t100c5", "epm1270t144c5").map { board =>
+    val mif = base / "boards" / board / "bootloader.mif"
+    if (staleAgainst(mif, Seq(bin))) {
+      val cmd = Seq("python3", (firmwareDir(base) / "bin2mif.py").getAbsolutePath,
+                    bin.getAbsolutePath, mif.getAbsolutePath)
+      log.info(cmd.mkString(" "))
+      val rc = Process(cmd) ! ProcessLogger(l => log.info(l), l => log.error(l))
+      if (rc != 0) sys.error(s"bin2mif.py failed (exit $rc) for $board")
+    }
+    mif
   }
-  mif
 }
 
 appImage := {
@@ -169,7 +174,7 @@ appImage := {
            Nil, Seq("crt0.s", src), streams.value.log)
 }
 
-generateEpm570 := (hdl / Compile / runMain).toTask(" glue.boards.W65C02GlueTopVerilog").value
+generateGlue := (hdl / Compile / runMain).toTask(" glue.boards.W65C02GlueTopVerilog").value
 
 // taskDyn, not two .value calls: sbt evaluates independent dependencies in any
 // order, and this generator *reads* the boot ROM off disk, so the assembly has
@@ -182,9 +187,16 @@ generateCoreEp4ce6 := Def.taskDyn {
 // Quartus reads bootloader.mif to initialise the UFM, so the .mif is a real
 // input to this compile and not just a firmware artifact.
 fitEpm570 := {
-  generateEpm570.value
+  generateGlue.value
   ufmMif.value
   quartusCompile(quartusBin.value, (ThisBuild / baseDirectory).value / "boards" / "epm570t100c5",
+                 "w65c02_glue", streams.value.log)
+}
+
+fitEpm1270 := {
+  generateGlue.value
+  ufmMif.value
+  quartusCompile(quartusBin.value, (ThisBuild / baseDirectory).value / "boards" / "epm1270t144c5",
                  "w65c02_glue", streams.value.log)
 }
 

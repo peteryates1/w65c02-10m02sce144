@@ -1,0 +1,108 @@
+# EPM1270T144C5N -- W65C02S single-board computer, glue logic / MMU.
+#
+# Pin assignments are transcribed from Netlist_65c02-epm1270.enet (U2), not chosen here. Same
+# MAX II family as boards/epm570t100c5/ and so the same UFM boot ROM, but 1270 LEs rather than
+# 570 and a 144-pin package, with 58 spare I/O brought out to headers J1-J3, four user LEDs
+# (pins 67-70, through 680R to the LED anodes), and an SD socket on J5 (pins 95-98, 101-103).
+#
+# Three things about this board differ from the EPM570 and are handled in BoardConfig.epm1270:
+# 50MHz rather than 60MHz (X1 on pin 18), no RTS#/CTS# on the MCP2221A, and CPU_SOB tied to 0V
+# on the PCB rather than routed to the CPLD.
+set_global_assignment -name FAMILY "MAX II"
+set_global_assignment -name DEVICE EPM1270T144C5
+set_global_assignment -name TOP_LEVEL_ENTITY W65C02GlueTop
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR "-1"
+set_global_assignment -name POWER_EXT_SUPPLY_VOLTAGE_TO_REGULATOR 3.3V
+set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "NO HEAT SINK WITH STILL AIR"
+set_global_assignment -name SDC_FILE w65c02_glue.sdc
+set_global_assignment -name VERILOG_FILE generated/W65C02GlueTop.v
+set_global_assignment -name MIF_FILE bootloader.mif
+set_global_assignment -name DEVICE_FILTER_PIN_COUNT 144
+
+# DEV_OE (pin 60) and DEV_CLRn (pin 61) are dual-purpose pins that this board brings out to
+# J2.15/J2.14. Both device-wide functions stay off, so they are ordinary I/O a header can drive
+# without halting or clearing the device. Off is the default; stated because the header makes it
+# reachable.
+set_global_assignment -name ENABLE_DEVICE_WIDE_OE OFF
+set_global_assignment -name ENABLE_DEVICE_WIDE_RESET OFF
+
+# ---- reference clock ----
+set_location_assignment PIN_18 -to clkRef
+
+# ---- CPU address bus ----
+set_location_assignment PIN_130 -to cpuA[0]
+set_location_assignment PIN_127 -to cpuA[1]
+set_location_assignment PIN_123 -to cpuA[2]
+set_location_assignment PIN_121 -to cpuA[3]
+set_location_assignment PIN_119 -to cpuA[4]
+set_location_assignment PIN_117 -to cpuA[5]
+set_location_assignment PIN_113 -to cpuA[6]
+set_location_assignment PIN_108 -to cpuA[7]
+set_location_assignment PIN_105 -to cpuA[8]
+set_location_assignment PIN_15 -to cpuA[9]
+set_location_assignment PIN_106 -to cpuA[10]
+set_location_assignment PIN_104 -to cpuA[11]
+set_location_assignment PIN_111 -to cpuA[12]
+set_location_assignment PIN_112 -to cpuA[13]
+set_location_assignment PIN_110 -to cpuA[14]
+set_location_assignment PIN_109 -to cpuA[15]
+
+# ---- shared data bus (CPU / SRAM / Flash) ----
+set_location_assignment PIN_131 -to cpuD[0]
+set_location_assignment PIN_129 -to cpuD[1]
+set_location_assignment PIN_125 -to cpuD[2]
+set_location_assignment PIN_124 -to cpuD[3]
+set_location_assignment PIN_122 -to cpuD[4]
+set_location_assignment PIN_120 -to cpuD[5]
+set_location_assignment PIN_118 -to cpuD[6]
+set_location_assignment PIN_114 -to cpuD[7]
+
+# ---- CPU status inputs ----
+set_location_assignment PIN_133 -to cpuRwb
+set_location_assignment PIN_132 -to cpuSync
+set_location_assignment PIN_138 -to cpuMlb
+set_location_assignment PIN_140 -to cpuVpb
+
+# ---- CPU control outputs ----
+set_location_assignment PIN_143 -to cpuBe
+set_location_assignment PIN_142 -to cpuPhi2
+set_location_assignment PIN_141 -to cpuResB
+set_location_assignment PIN_137 -to cpuIrqB
+set_location_assignment PIN_134 -to cpuNmiB
+
+# CPU_RDY (U1.41) has NO pull-up resistor anywhere on the net -- unlike the EPM570 board, which
+# fits R11. Rather than driving it push-pull from the CPLD, which fights the CPU the moment
+# firmware executes WAI (RDY is bidirectional and WAI pulls it low), the pin is reserved as a
+# tri-stated input with the CPLD's own programmable weak pull-up holding it high. The CPU
+# overcomes a ~25k pull-up easily, so WAI keeps working -- which the CoreEP4CE6's push-pull
+# workaround cannot allow.
+set_location_assignment PIN_139 -to cpuRdy
+set_instance_assignment -name RESERVE_PIN "AS INPUT TRI-STATED" -to cpuRdy
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to cpuRdy
+
+# ---- memory control ----
+set_location_assignment PIN_144 -to sramCeN
+set_location_assignment PIN_107 -to flashCeN
+set_location_assignment PIN_11 -to weN
+set_location_assignment PIN_8 -to oeN
+
+# ---- page register -> A12-A18 of both memories ----
+set_location_assignment PIN_1 -to page[0]
+set_location_assignment PIN_2 -to page[1]
+set_location_assignment PIN_3 -to page[2]
+set_location_assignment PIN_4 -to page[3]
+set_location_assignment PIN_5 -to page[4]
+set_location_assignment PIN_6 -to page[5]
+set_location_assignment PIN_7 -to page[6]
+
+# ---- UART, crossed as always: the bridge's TX is our RX ----
+set_location_assignment PIN_12 -to rxd
+set_location_assignment PIN_13 -to txd
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"
+
+set_global_assignment -name LAST_QUARTUS_VERSION "18.1.1 Lite Edition"
