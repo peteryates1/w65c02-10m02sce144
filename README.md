@@ -311,6 +311,44 @@ so it's the number to watch if the combinational decode chain grows.
 `boards/10m04sce144/mapping.ods` is the working spreadsheet the pin assignments
 were derived from.
 
+## Prerequisites
+
+Verified versions, which is what matters for reproducing the numbers quoted in
+this README:
+
+| tool | version here | how |
+|---|---|---|
+| JDK | Oracle 1.8.0_202 **or** OpenJDK 21.0.13 | both run the full suite green, so sbt and SpinalHDL are indifferent here |
+| sbt | 1.9.9 | **pinned** by `project/build.properties`, so the launcher's own version doesn't matter -- it fetches this one |
+| Verilator | 5.032 (Debian 5.032-1+b2) | `apt install verilator` -- needed by SpinalSim for every `hdl/test` |
+| cc65 | `cl65` V2.18 (Debian 2.19-2) | `apt install cc65` -- needed by the specs that build real firmware, not just by hand |
+| Quartus Prime Lite | 18.1.1 Build 646 | Intel/Altera download; supports MAX II, MAX 10 and Cyclone IV E, all three of which this repo targets |
+
+The CoreEP4CE6 test bed's host is set up with exactly this list (OpenJDK 21,
+Verilator 5.032 and cc65 2.19-2 from Debian 13, the sbt 1.9.9 launcher, Quartus
+18.1.1 via a read-only share) and runs 55/55, so the whole loop -- generate,
+simulate, fit, program, talk to the board -- happens on the machine the hardware
+is attached to.
+
+Notes worth knowing before a first build:
+
+- **Verilator and cc65 are not optional.** `W65C02Cc65Spec`, `W65C02MonitorSpec`
+  and `W65C02BootSpec` invoke `cl65` to assemble real firmware and run it, and
+  every DUT-level spec needs Verilator. A checkout with neither will fail most
+  of the suite rather than skipping it.
+- **sbt is not in Debian's archive.** Either add scala-sbt's apt repository, or
+  drop the 1.9.9 launcher tarball somewhere on `PATH` -- the pinned version in
+  `project/build.properties` means both end up running the same sbt for this
+  build.
+- **Scala itself is not installed.** `build.sbt` declares
+  `scalaVersion := "2.13.18"` and sbt resolves the compiler and standard library
+  from Maven like any other dependency, along with the SpinalHDL jars. A distro
+  `scala` package is unnecessary and risks putting a different version on `PATH`.
+- The first `sbt` run downloads ~100MB of those jars, so it needs network access
+  once.
+- Quartus is only needed to fit/program a board; the RTL, the simulation and the
+  firmware all build without it.
+
 ## Building
 
 ```
