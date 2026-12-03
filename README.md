@@ -232,6 +232,7 @@ boards/10m04sce144/             Quartus project for the 10M04SCE144 board (see B
 boards/coreep4ce6/              Quartus project for the CoreEP4CE6 bring-up test bed
 boards/10m02sce144-bootstrap/   Quartus project for BootstrapTop (see Bootstrap below)
 firmware/w65c02/                cc65 (ca65/ld65) sources that run ON the W65C02, not the FPGA
+tools/                          host-side scripts that talk to a running board
 ```
 
 ## Boards
@@ -288,6 +289,18 @@ a 3.3V FPGA input until its VDD is moved to 3V3 (and VUSB tied to VDD, which is
 how its datasheet specifies 3.3V operation). The Flash socket's SST39SF040 is a
 5V part for the same reason, which is why that socket stays empty and the boot
 ROM is on-chip.
+
+That board has been brought up. Configured over USB-Blaster, the CPU fetches its
+reset vector from the M9K, runs the bootloader, falls through to the loader (the
+socket is empty, so it is built with `-DNOFLASH=1`) and acknowledges with `K`.
+Loading `monitor.s` over the UART then proves the MMU on real silicon:
+`DE AD BE EF` deposited through window 1 at SRAM bank 1, `P 1 19` to bank 25
+showing unrelated contents, `P 1 01` back again, and all **sixteen** bytes of the
+original page returning identically -- uninitialised garbage included, so the
+remap is non-destructive rather than merely preserving the bytes under test. `G`
+then ran a deposited `RTS` out of banked SRAM and returned to the prompt. Quartus
+18.1.1 on that host reproduces this workstation's fit exactly: the same 421 LEs,
+8192 memory bits, +4.585ns worst setup and +0.187ns worst hold.
 
 The 10M02SCE144 (TQFP-144) is **not** pin-compatible with the rest of the MAX10
 family; the 10M04SCE144 (EQFP-144) is, all the way up to the 10M25. So the
@@ -873,6 +886,35 @@ python3 bin2mif.py bootloader.bin ../../boards/epm570t100c5/bootloader.mif
 
 `PAGES` and `LISTEN` are overridable via `ca65 -D` (that is how the boot spec
 keeps a simulated boot down to seconds); the hardware build uses the defaults.
+
+### Loading over serial from a host
+
+`tools/w65c02load.py` is the host end of that protocol -- standard library only,
+no pyserial, for the same reason as `bin2mif.py`. It waits for `K`, sends the
+4096-byte image the build already produces, and can then drive the monitor:
+
+```
+cd firmware/w65c02
+cl65 -t none -C w65c02.cfg --cpu 65C02 -o /tmp/monitor.bin crt0.s monitor.s
+cd ../.. && tools/w65c02load.py /tmp/monitor.bin -p /dev/ttyACM0 -c "M 1000"
+```
+
+It waits up to `-t` seconds for `K`, so the sequence is to start it and *then*
+reset the board -- reconfiguring the FPGA does that, which makes
+`quartus_pgm` and this tool compose into one bring-up step. `--listen` spams `L`
+to pre-empt a bootable Flash image, and is opt-in because a second `L` still in
+flight when the loader starts becomes payload byte 0 and shifts the whole image
+by one.
+
+One asymmetry is worth knowing, because the first time it looks like a bug:
+**the image transfers at full line rate, but monitor commands have to be paced.**
+The loader's receive loop does not echo, so it has the whole 87us between bytes
+to store one, and 4096 bytes arrive without a single retry (measured: 0.39s,
+103.8 kbit/s, exactly 8N1's 10 bits per byte). The monitor *does* echo every
+character, and a blocking echo on a UART with no FIFO occupies a full character
+time -- so at line rate every character is a coin flip, seen as a command losing
+its tail and merging with the next one. Hence `--char-delay`, 3ms by default:
+the monitor's input path is built for a person typing, so the host types.
 
 ## Bootstrap (Flash provisioning)
 
