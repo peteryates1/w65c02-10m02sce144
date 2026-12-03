@@ -282,10 +282,19 @@ on headers J1-J3, four user LEDs on pins 67-70, and an SD socket on J5.
 Differences from the EPM570, all carried by `BoardConfig.epm1270`:
 
 - **50MHz** (X1, pin 18) rather than 60MHz, which costs CPU speed: a 160ns
-  (6.25MHz) SRAM cycle where the EPM570 manages 133ns (7.5MHz). X1 is a 4-pin
-  can, so a 60MHz part in the same footprint would recover it -- but note this
-  device's critical path is ~3.7ns longer than the EPM570's (17.8ns against
-  14.1ns, from the slacks above), so 60MHz would not close here without work.
+  (6.25MHz) SRAM cycle where the EPM570 manages 133ns (7.5MHz). The config
+  matches the oscillator actually fitted, but **60MHz closes on this device**
+  and has been measured doing so: worst setup +1.139ns, worst hold +1.272ns,
+  fully constrained, 523 LEs, with `lowTicks` 4 still clearing tPWL (66.7ns
+  against 63ns) and `highTicksSlow` 5 still covering the 55ns Flash (83.3ns
+  against 78ns). X1 is a 4-pin can, so that is an oscillator swap away and
+  worth 7.5MHz instead of 6.25MHz.
+
+  Do not try to infer this from the slack figures: at 50MHz the worst setup
+  slack comes from a path governed by `set_max_delay 35.0` or by a 4-period
+  multicycle, neither of which scales with the clock, so subtracting it from
+  the period does not give a critical-path delay. An earlier revision of this
+  section did exactly that and concluded 60MHz would not close. It does.
 - `highTicksSlow` **5, not 6**: the Flash is an SST39LF040-**55**, where every
   other board here has a 70ns part. 55ns + 15ns tDSR + ~8ns strobe delay = 78ns,
   so five 20ns ticks (100ns) is honest where four (80ns) would leave 2ns.
