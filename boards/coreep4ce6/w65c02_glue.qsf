@@ -126,3 +126,6 @@ set_location_assignment PIN_127 -to txd
 # ---- Unused I/O ----
 # Everything else goes to the carrier's headers or is unconnected, so nothing may be driven.
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+
+set_global_assignment -name LAST_QUARTUS_VERSION "18.1.1 Lite Edition"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

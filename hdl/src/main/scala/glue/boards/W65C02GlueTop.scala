@@ -449,11 +449,14 @@ object W65C02GlueTopVerilog extends App {
 // generate has no dependency on the firmware having been built.
 //
 // Build the image first, from firmware/w65c02:
-//   cl65 -t none -C ufm.cfg --cpu 65C02 -Wa -DNOFLASH=1 -o bootloader.bin bootloader.s
+//   sbt bootRomNoFlash     (or: cl65 -t none -C ufm.cfg --cpu 65C02 -Wa -DNOFLASH=1 \
+//                                   -o bootloader-noflash.bin bootloader.s)
+// The filename differs from the Flash-probing variant on purpose: the two differ only by
+// -DNOFLASH, are both exactly 1KB, and so a stale one would pass the size check below.
 // NOFLASH matters: this carrier's Flash socket is left empty (its SST39SF040 is a 5V part on a
 // 3.3V bus), so there is no image to check for and the loader is the only sensible path.
 object W65C02GlueTopCoreEp4ce6Verilog extends App {
-  private val imagePath = "firmware/w65c02/bootloader.bin"
+  private val imagePath = "firmware/w65c02/bootloader-noflash.bin"
 
   private def bootImage(): Seq[Int] = {
     val f = new java.io.File(imagePath)

@@ -364,11 +364,61 @@ Notes worth knowing before a first build:
 
 ## Building
 
+Everything -- firmware, Verilog, bitstream, and getting an image onto a running
+board -- is driven from sbt. There is no makefile, deliberately: sbt is already a
+hard dependency because it is what generates the Verilog, and the CoreEP4CE6's
+boot ROM is a *generation-time* input, so "assemble the firmware, then generate"
+is a real ordering constraint. Expressed as a task dependency the wrong order
+becomes impossible rather than merely documented, which matters more here than
+it sounds -- the two boot ROM variants differ only by `-DNOFLASH`, are both
+exactly 1KB, and a stale one would sail straight through the generator's size
+check.
+
+| task | produces |
+|---|---|
+| `sbt bootRomFlash` | `firmware/w65c02/bootloader.bin`, the 1KB boot ROM that probes Flash |
+| `sbt bootRomNoFlash` | `firmware/w65c02/bootloader-noflash.bin`, `-DNOFLASH=1`, for a board with an empty socket |
+| `sbt ufmMif` | `boards/epm570t100c5/bootloader.mif`, through `bin2mif.py` |
+| `sbt "appImage monitor.s"` | `firmware/w65c02/monitor.bin`, a 4096-byte application image |
+| `sbt generateEpm570` | `boards/epm570t100c5/generated/` -- and the MAX 10 board's, see below |
+| `sbt generateCoreEp4ce6` | `boards/coreep4ce6/generated/`, after assembling the boot ROM it embeds |
+| `sbt fitEpm570` | full Quartus compile; depends on `ufmMif`, because Quartus initialises the UFM from it |
+| `sbt fitCoreEp4ce6` | ditto for the test bed -- 26s from clean, including firmware and generation |
+| `sbt programCoreEp4ce6` | configures the FPGA over USB-Blaster |
+| `sbt "bringUp monitor.s"` | assembles, configures, and loads over serial -- 7s to a live prompt |
+
+Each `fit` prints the resource and timing summary that matters rather than
+Quartus's several thousand lines of progress: the worst-case slacks per corner,
+whether the design is fully constrained, and the fitter's LE/pin/memory counts.
+
+`bringUp` forwards anything after the source name to `tools/w65c02load.py`,
+quoted arguments included, so a scripted hardware check is one line:
+
+```
+sbt 'bringUp monitor.s -c "D 1000 5A" -c "M 1000"'
+```
+
+Tool locations are settings, not hardcoded paths, so a second Quartus install or
+a different port needs no edit:
+
+```
+sbt -DquartusBin=/opt/altera/25.1/quartus/bin fitCoreEp4ce6
+sbt -DserialPort=/dev/ttyUSB0 "bringUp monitor.s"
+```
+
+### The MAX 10 boards
+
+These have no tasks of their own: they predate the current work, and the EPM570
+is the primary board now (see [Boards](#boards)). `generateEpm570` already emits
+their Verilog as a side effect, because a single generator object covers both
+configurations:
+
 ```
 sbt "hdl/runMain glue.boards.W65C02GlueTopVerilog"
 ```
 
-generates `boards/10m02sce144/generated/W65C02GlueTop.v`, referenced by
+generates `boards/epm570t100c5/generated/` *and*
+`boards/10m02sce144/generated/W65C02GlueTop.v`, the latter referenced by
 `boards/10m02sce144/w65c02_glue.qsf`. Open that `.qsf` in Quartus Prime Lite (or
 run `quartus_sh --flow compile w65c02_glue` from `boards/10m02sce144/`) to fit
 and generate a `.pof`/`.sof`.
