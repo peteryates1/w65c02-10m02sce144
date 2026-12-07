@@ -193,8 +193,9 @@ object BoardConfig {
   // wired up yet. No flow control either -- the carrier leaves the MCP2221A's RTS#/CTS# unwired
   // and drives activity LEDs from its GP0/GP1 instead.
   // `bootImage` is the 1KB boot ROM content, baked into an M9K at synthesis -- see BramBootRom
-  // and W65C02GlueTopCoreEp4ce6Verilog. The Flash socket is left empty on this board, so the ROM
-  // is the only thing that can answer the CPU's reset vector.
+  // and W65C02GlueTopCoreEp4ce6Verilog. The ROM is what answers the CPU's reset vector here: the
+  // Flash socket is populated and its chip reads correctly (verified on hardware -- it reports
+  // JEDEC ID $BF/$B7), but it is blank, so there is no image in it to boot from.
   def coreEp4ce6(bootImage: Seq[Int]) = BoardConfig(
     refFreq = 50 MHz, lowTicks = 4, highTicksFast = 5, highTicksSlow = 6,
     hasFlowControl = false,
@@ -492,8 +493,10 @@ object W65C02GlueTopVerilog extends App {
 //                                   -o bootloader-noflash.bin bootloader.s)
 // The filename differs from the Flash-probing variant on purpose: the two differ only by
 // -DNOFLASH, are both exactly 1KB, and so a stale one would pass the size check below.
-// NOFLASH matters: this carrier's Flash socket is left empty (its SST39SF040 is a 5V part on a
-// 3.3V bus), so there is no image to check for and the loader is the only sensible path.
+// NOFLASH matters: this carrier's Flash is blank, so there is no image to check for and the
+// loader is the only sensible path. It is a choice rather than a necessity now that the socket
+// is known populated and readable -- the Flash-probing variant would also fall through to the
+// loader, since an erased chip reads $FF/$FF where the reset vector would be.
 object W65C02GlueTopCoreEp4ce6Verilog extends App {
   private val imagePath = "firmware/w65c02/bootloader-noflash.bin"
 

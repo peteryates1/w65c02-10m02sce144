@@ -457,10 +457,9 @@ own oscillator, pin 23); `highTicksFast` 5 rather than 4, because its SRAM is a
 55ns AS6C4008 where the primary board has a 10ns part; no flow control (the
 carrier leaves the MCP2221A's RTS#/CTS# unwired); and it drives `CPU_RDY`,
 because that net has no pull-up fitted -- which means **firmware there must never
-execute `WAI`**. It boots from an on-chip **M9K** ROM rather than a UFM, with the
-Flash socket deliberately empty: Cyclone IV initialises memory from the
-programming file, so the image is baked in at synthesis and needs no
-provisioning step. 421/6272 LEs (7%), 8192 memory bits, closing 50MHz in all
+execute `WAI`**. It boots from an on-chip **M9K** ROM rather than a UFM: Cyclone IV initialises
+memory from the programming file, so the image is baked in at synthesis and
+needs no provisioning step, independently of whatever is in the Flash socket. 421/6272 LEs (7%), 8192 memory bits, closing 50MHz in all
 three timing corners.
 
 Its MCP2221A is wired to VBUS, so it drives 5V into a 3.3V FPGA input, and the
@@ -469,13 +468,14 @@ supply. Both are out of spec and both have worked at full line rate throughout
 bring-up; moving its `VDD` to 3V3 (and tying VUSB to VDD, which is how the
 datasheet specifies 3.3V operation) is the fix, and buys margin rather than
 function. The EPM1270 section discusses this in full, since it applies there
-identically. The Flash socket's SST39SF040 is a
-5V part for the same reason, which is why that socket stays empty and the boot
-ROM is on-chip.
+identically. The Flash socket's SST39SF040 is a 5V part, which is
+why the boot ROM is on-chip rather than in Flash -- but the socket is populated
+and the chip works; see the Flash sections above.
 
 That board has been brought up. Configured over USB-Blaster, the CPU fetches its
-reset vector from the M9K, runs the bootloader, falls through to the loader (the
-socket is empty, so it is built with `-DNOFLASH=1`) and acknowledges with `K`.
+reset vector from the M9K, runs the bootloader, falls through to the loader (it is
+built with `-DNOFLASH=1`, so the Flash probe is compiled out) and acknowledges
+with `K`.
 Loading `monitor.s` over the UART then proves the MMU on real silicon:
 `DE AD BE EF` deposited through window 1 at SRAM bank 1, `P 1 19` to bank 25
 showing unrelated contents, `P 1 01` back again, and all **sixteen** bytes of the
@@ -1036,6 +1036,36 @@ same reason `E`'s trigger and poll loop do. Only the first two unlock writes can
 run in place, because the chip is still in normal Read mode until the third.
 
 ### The CoreEP4CE6's Flash is the 5V part
+
+Confirmed on hardware, 2026-12-07, with the Flash socket **populated**:
+
+```
+> I
+flash id: BF B7          <- SST manufacturer $BF, SST39SF040 $B7
+> P 1 80
+window 1 -> {Flash, bank 0}
+> M 1000
+1000: FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+> M 1FF0
+1FF0: FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+```
+
+Those two ID bytes are the whole proof, and they establish a lot at once: the
+chip is fitted; the FPGA's 3.3V drive clocks a three-write command sequence into
+its TTL inputs correctly; the Flash's ~5V drive onto the shared bus is read back
+correctly by the Cyclone; the bank-override register really does reach physical
+`$5555`/`$2AAA`; and `id_stub` runs correctly from RAM. Neither a floating bus
+nor an empty socket could produce `BF B7`.
+
+The chip is **blank** -- and the dumps reading `$FF` rather than alternating
+`BF B7` is the self-check that `I` left Product Identification mode cleanly.
+
+One consequence worth noting: a populated-but-erased Flash means the
+*Flash-probing* boot ROM would now work on this board too, since it reads
+`$FF`/`$FF` at `$1FFC`/`$1FFD` and falls through to the loader exactly as
+intended. `-DNOFLASH=1` is still what gets built here, but it is now a choice
+rather than a necessity, and dropping it would make this carrier a genuine test
+of the EPM570's boot path rather than a simplified stand-in.
 
 The three boards fit three different members of the same family, and the test
 bed is the odd one out:
