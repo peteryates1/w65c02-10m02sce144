@@ -348,9 +348,12 @@ their anodes stay on VBus through R5/R6 and a 3.3V high still leaves a red LED
 dark.
 
 So **nothing here blocks this board's UART** once U5 is fitted and J6 plugged.
-The reason the host sees nothing today is simpler: this board's bridge is not on
-the bus at all -- the only MCP2221A the host enumerates belongs to the
-CoreEP4CE6 carrier. What the EPM1270 has demonstrated is that it programs over
+The reason the host sees nothing today is not yet established, and the
+development VM cannot establish it: **USB reaches that VM only by per-device
+passthrough**, so a device missing from its `lsusb` may simply be on a host port
+that is not forwarded, or plugged into something other than that host. Absence
+there is weak evidence about hardware; presence is reliable. Settle it on the
+physical host instead -- `lsusb`, or `dmesg -w` while plugging the board in. What the EPM1270 has demonstrated is that it programs over
 JTAG and reads back bit-identical to the POF, so the CPLD, its configuration
 flash, the UFM boot ROM image and the JTAG path are good. Whether the
 oscillator, the CPU and the SRAM are alive is still untested -- see the LEDs
@@ -388,8 +391,25 @@ This matters for diagnosis as much as for power, because it is one of several
 ways to get a board that programs over JTAG but never enumerates. The others are
 bad solder on the connector -- note that VBUS (A4/A9) and GND (A1/A12) are large
 pads while `d+`/`d-` are not, so power arriving says nothing about the data pair
--- an unpopulated or misplaced U5, and a USB-Blaster clone back-feeding 3.3V
-into J4.4, which can light the board up with no USB cable attached at all.
+-- and an unpopulated or misplaced U5. Note that a **genuine** USB-Blaster is
+not a candidate: its header pin 4 VCC(TRGT) supplies its own level shifters and
+draws from the target rather than sourcing into it, so with no headers wired the
+only possible supply is J6. LED7 lit therefore does prove VBUS is present.
+
+What VBUS present does *not* prove is that U5 can enumerate, and the datasheet
+names the part that is easy to leave off: **the VUSB pin requires an external
+bypass capacitor of 0.22-0.47 uF**, and the USB transceiver draws its power from
+VUSB through the internal LDO. C19 is 470n, at the top of that range -- so if C19
+is absent the transceiver has no stable supply and the device stays silent with
+VDD perfectly healthy. In dependency order, enumeration needs: U5 fitted and
+oriented; U5.1 (VDD) and U5.14 (VSS) soldered; **C19 on U5.11**; and J6's A6/B6
+(`d+`) and A7/B7 (`d-`) through to U5.13/U5.12. RST needs nothing, since the
+internal pull-up releases it, and no crystal is required -- the MCP2221A runs
+from an internal oscillator.
+
+A failing enumeration attempt in the host's log (`device descriptor read/64,
+error -71` and similar) means U5 is alive and points at C19 or the data pair.
+Total silence means `d+`/`d-` never connect, or U5 is not there.
 
 **LED7 separates these without instruments.** It sits on 3V3 through R11, so it
 is lit whenever the rail is up. With the Blaster unplugged and only the USB-C
