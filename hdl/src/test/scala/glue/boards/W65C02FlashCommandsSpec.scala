@@ -34,12 +34,15 @@ class W65C02FlashCommandsSpec extends AnyFunSuite {
     Files.readAllBytes(outFile.toPath).map(_ & 0xFF)
   }
 
-  test("monitor.s: E erases a page, C copies Flash->SRAM, S shadows a window into writable RAM") {
+  test("monitor.s: E erases a page, W writes SRAM->Flash, C copies Flash->SRAM, S shadows a window into writable RAM") {
     val image = build("monitor.s")
     assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
 
     SimConfig.compile(new W65C02GlueTestHarness).doSim(seed = 1) { dut =>
-      val mem = new SimMemory(pageEraseNs = 1000.0) // short, test-only -- see class header
+      // Short, test-only -- see the class header. byteProgramNs matters for "W" the way
+      // pageEraseNs does for "E": the real 20us would make a page of programming cost tens of
+      // thousands of simulated CPU cycles for nothing this test is trying to prove.
+      val mem = new SimMemory(pageEraseNs = 1000.0, byteProgramNs = 200.0)
       // image covers $F000-$FFFF; window 15 (the monitor's boot page) defaults to Flash bank 0,
       // so it loads verbatim at physical offset 0.
       for (i <- image.indices) mem.flash(0 + i) = image(i)
@@ -87,6 +90,34 @@ class W65C02FlashCommandsSpec extends AnyFunSuite {
       assert(mem.flash(mem.physAddr(page = 0x30, cpuA = 0)) == 0xFF, "target page should be erased")
       assert(mem.flash(mem.physAddr(page = 0x30, cpuA = 4095)) == 0xFF, "erase should cover the whole 4K page")
       assert(mem.flash(mem.physAddr(page = 0x31, cpuA = 0)) == 0x22, "an adjacent page must be untouched")
+
+      // ---- W 11 33 -- write SRAM bank $11 into Flash bank $33, the inverse of "C".
+      // SimMemory's SRAM is zero-initialised and $00 is a byte that genuinely needs programming,
+      // so the source page is filled with $FF first and only a few real values planted. That
+      // exercises the skip-already-erased path across most of the page -- and keeps the test to a
+      // few thousand cycles instead of 4096 full program sequences -- while still covering the
+      // values that matter. $7F and $00 have bit 7 CLEAR, which is what makes the DQ7 poll
+      // compare against the byte's own bit 7 rather than erase's "wait for 1": the shortcut would
+      // hang forever on these two.
+      for (i <- 0 until 4096) mem.sram(mem.physAddr(page = 0x11, cpuA = i)) = 0xFF
+      val payload = Map(0 -> 0xA5, 1 -> 0x00, 2 -> 0x7F, 3 -> 0x80, 4095 -> 0x5A)
+      for ((off, v) <- payload) mem.sram(mem.physAddr(page = 0x11, cpuA = off)) = v
+      // The destination has to be erased first: programming can only clear bits, which is exactly
+      // why "W" does not erase for you.
+      for (i <- 0 until 4096) mem.flash(mem.physAddr(page = 0x33, cpuA = i)) = 0xFF
+      mem.flash(mem.physAddr(page = 0x34, cpuA = 0)) = 0x77 // adjacent-page sentinel
+
+      send("W 11 33\r")
+      expect("W 11 33\r\nwriting...\r\n\r\n> ")
+      for ((off, v) <- payload) {
+        val got = mem.flash(mem.physAddr(page = 0x33, cpuA = off))
+        assert(got == v,
+          f"offset $$$off%X should have been programmed to $$$v%02X, got $$$got%02X")
+      }
+      assert(mem.flash(mem.physAddr(page = 0x33, cpuA = 5)) == 0xFF,
+        "a source byte of $FF must be skipped, leaving the destination erased")
+      assert(mem.flash(mem.physAddr(page = 0x34, cpuA = 0)) == 0x77,
+        "an adjacent page must be untouched by W")
 
       // ---- C 32 10 -- copy Flash bank $32's content into SRAM bank $10.
       mem.flash(mem.physAddr(page = 0x32, cpuA = 0)) = 0x99

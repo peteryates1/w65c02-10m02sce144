@@ -955,6 +955,7 @@ accept:
 | `P n vv` | set window `n`'s page-table entry to `vv`, then show it |
 | `I` | read the Flash chip's JEDEC software ID (manufacturer, device) -- the only *positive* test that a chip is present |
 | `E bb` | erase Flash bank `bb` (one 4K page) -- see [Flash management](#flash-management-ecs) |
+| `W ss dd` | write SRAM bank `ss`'s 4096 bytes into Flash bank `dd` -- erase `dd` first |
 | `C ss dd` | copy Flash bank `ss`'s 4096 bytes into SRAM bank `dd` |
 | `S n dd` | "shadow" window `n`: copy its current content into SRAM bank `dd`, then repoint window `n` at `{SRAM, dd}` |
 
@@ -1166,22 +1167,80 @@ Erasing destroys the boot image, so recovery matters: re-running
 again, making the whole provision -> boot -> shadow -> erase -> re-provision
 cycle repeatable.
 
-### What the monitor cannot do: program Flash
+### `W`: programming Flash from the monitor
 
-`E`, `C` and `S` cover erase and both read directions, but **nothing in the
-monitor writes to Flash** -- there is no `$A0` byte-program sequence anywhere in
-`monitor.s`, and no inverse of `C` (no SRAM-bank-to-Flash-bank copy). The only
-thing in the project that programs Flash is `BootstrapTop`, and it writes one
-bank from an image baked into its bitstream at build time, which means a Quartus
-compile and a bitstream swap for every change.
+`W ss dd` writes SRAM bank `ss`'s 4096 bytes into Flash bank `dd` -- the inverse
+of `C`, and the piece that was missing. With it an image loaded over serial into
+SRAM can be burned into Flash from the monitor itself, with no `BootstrapTop`
+bitstream and no Quartus compile.
 
-So the board can currently erase its own Flash but cannot refill it. Closing
-that would be a `W ss dd`-style command (write SRAM bank `ss` into Flash bank
-`dd`) reusing the bank-override machinery `E` already has, plus the 4-write
-`$A0` program sequence and `DQ7` polling per byte -- comparing against *that
-byte's own* bit 7, not erase's "wait for 1" shortcut (see `SimMemory`'s header).
-With it, a serial-loaded image could be burned to Flash from the monitor with no
-bootstrap bitstream involved at all.
+It programs only; it does **not** erase first. That is deliberate rather than
+lazy: programming can only clear bits (1 -> 0), so writing over un-erased content
+silently ANDs the two together and yields neither. Run `E dd` first. Keeping them
+separate also keeps the erase hazard where it belongs -- see below.
+
+Per byte, skipping any source byte already `$FF` (nothing to clear, so nothing to
+do -- the same optimisation `BootstrapTop` makes): the four-write JEDEC program
+sequence (`$AA`->`$5555`, `$55`->`$2AAA`, `$A0`->`$5555`, data->target), then
+`DQ7` polling, then a read-back compare that aborts with the failing address
+rather than reporting success over bad Flash. The poll compares `DQ7` against
+*that byte's own* bit 7, not erase's "wait for 1" shortcut, which does not
+generalise: a byte with bit 7 clear -- `$7F`, `$00` -- would hang forever waiting
+for a 1.
+
+Only the data write and the poll live in RAM (`prog_stub`, 11 bytes), not the
+whole sequence. The chip goes busy chip-wide on the *fourth* write, so the three
+unlock writes before it can be fetched from Flash normally, and by the time the
+stub returns the chip is idle again. Same reasoning as `E`'s `erase_stub`, just a
+different boundary.
+
+**Verified on hardware by having the monitor update itself.** The board was
+booting the old monitor out of Flash, so `L` pre-empted that during the boot
+ROM's listen window, the new image was loaded into SRAM over serial, and then:
+
+```
+> P F
+window 15 -> {SRAM, bank 15}     <- running from RAM, so Flash is free
+> E 00
+erasing...
+> M 1000
+1000: FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+> W 0F 00
+writing...
+> M 1000
+1000: A2 FF 9A 4C 06 F0 A9 20 8D 28 02 A9 60 8D 2B 02   <- matches monitor.bin
+```
+
+Reconfiguring to reset then booted the image the monitor had just written, and
+that image was proved to be the new one by using `W` *from* it -- a command the
+old build does not have, which would have answered `?`:
+
+```
+> P F
+window 15 -> {Flash, bank 0}
+> C 00 0E
+> W 0E 01
+writing...
+> P 1 81
+window 1 -> {Flash, bank 1}
+> M 1000
+1000: A2 FF 9A 4C 06 F0 A9 20 8D 28 02 A9 60 8D 2B 02
+> M 1FF0
+1FF0: FF FF FF FF FF FF FF FF FF FF 00 F0 00 F0 00 F0   <- vectors intact
+```
+
+Both banks match `monitor.bin` head and tail, vectors included. So the board can
+now update its own Flash end to end, and `BootstrapTop` is only needed to get the
+*first* image onto a blank chip.
+
+**Hazard, shared with `E` and not guarded against in either**: neither command
+can safely target the Flash bank the monitor is itself executing from (window
+15's bank, on a board that boots from Flash). `E` on it destroys the running code
+outright; `W` on it corrupts it. `S` first -- shadow window 15 into a spare SRAM
+bank -- moves the running code to RAM and makes both safe. That is what `S` is
+for, and the documented route rather than a workaround. Note that the
+self-update above sidesteps it differently: the serial loader had already left
+the monitor running from SRAM bank 15.
 
 Two real, non-obvious problems came up building this, both worth knowing if
 this ever needs touching again:

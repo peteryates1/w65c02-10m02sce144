@@ -9,6 +9,7 @@
 ;   P n vv          set window n's page-table entry to vv, then show it
 ;   I               read the Flash chip's JEDEC software ID (manufacturer, device)
 ;   E bb            erase Flash bank bb (one 4K page -- see Flash management below)
+;   W ss dd         write SRAM bank ss's 4096 bytes into Flash bank dd (erase dd first)
 ;   C ss dd         copy Flash bank ss's 4096 bytes into SRAM bank dd
 ;   S n dd          "shadow" window n: copy its current content into SRAM bank dd, then
 ;                   repoint window n at {SRAM, dd} (e.g. to patch a ROM-resident routine)
@@ -55,6 +56,32 @@
 ; the EPM1270 will report something else, deliberately not guessed at here; "I" prints the raw
 ; bytes rather than decoding them, which is both honest and what you want on a bench.
 ;
+; "W" is the inverse of "C", and completes the pair: with it, an image loaded over serial into
+; SRAM can be burned into Flash from the monitor itself, with no BootstrapTop bitstream and no
+; Quartus compile involved. It programs only -- it does NOT erase first, deliberately, because
+; programming can only clear bits (1->0) and so writing over un-erased content silently ANDs the
+; two together. Run "E dd" first. They are kept separate for the same reason the rest of these
+; are primitives, and because the erase carries a hazard "W" does not: see below.
+;
+; Per byte, skipping any source byte that is already $FF (nothing to clear, so nothing to do --
+; the same optimisation BootstrapTop makes): the 4-write JEDEC program sequence ($AA->$5555,
+; $55->$2AAA, $A0->$5555, data->target), then DQ7 polling, then a read-back compare. The poll
+; compares DQ7 against *that byte's own* bit 7 rather than erase's "wait for 1" shortcut, which
+; does not generalise: a byte being programmed may legitimately have bit 7 clear, and waiting for
+; a 1 would then never finish. The read-back is a cheap safety net and aborts with the failing
+; address rather than reporting success over a bad write.
+;
+; Only the data write and the poll live in RAM (`prog_stub`), not the whole sequence: the chip
+; goes busy chip-wide on the *fourth* write, so the three unlock writes before it can be fetched
+; from Flash normally, and by the time the stub returns the chip is idle again. Same reasoning as
+; "E"'s erase_stub, just a different boundary.
+;
+; HAZARD, shared with "E" and not guarded against in either: neither command can safely target
+; the Flash bank the monitor is itself executing from (window 15's bank, on a board that boots
+; from Flash). "E" on it destroys the running code outright; "W" on it corrupts it. Use "S" first
+; to shadow window 15 into a spare SRAM bank, which moves the running code to RAM and makes both
+; safe -- that is what "S" is for, and it is the documented route rather than a workaround.
+;
 ; Note that ID mode is chip-WIDE, exactly like an erase: once entered, every Flash read returns
 ; an ID byte, including the monitor's own instruction fetches on a board where it runs from Flash
 ; (window 15). So the entry write, both reads and the exit all run from `id_stub` in RAM, for the
@@ -97,6 +124,12 @@ SWITCH_WINDOW: .res 1 ; S command's window number
 COPY_SRC_PTR:  .res 2 ; copy_4k_block's source pointer (a window base address)
 COPY_DST_PTR:  .res 2 ; copy_4k_block's destination pointer (a window base address)
 COPY_COUNT:    .res 1 ; copy_4k_block's outer-loop counter
+PROG_BANK:     .res 1 ; W command's destination Flash bank, pre-ORed with $80 for $0F02
+PROG_BYTE:     .res 1 ; the source byte currently being programmed; prog_stub's DQ7 compare
+                       ; reads it too, so it has to be zero page (window 0, always present)
+PROG_SRC_PTR:  .res 2 ; pointer into window 2 -- the SRAM source
+PROG_DST_PTR:  .res 2 ; pointer into window 1 -- the Flash destination; prog_stub indexes it
+PROG_COUNT:    .res 1 ; W's outer-loop counter
 
 .segment "BSS"
 LINE_BUF:   .res LINE_BUF_MAX
@@ -110,6 +143,10 @@ erase_stub: .res 9
 ; assembly). It contains no branches and no references to itself, so it runs correctly from here
 ; despite being assembled elsewhere.
 id_stub: .res 31
+; "W"'s per-byte program trigger and DQ7 poll, copied from `prog_stub_src` once per command.
+; Position-independent: zero-page and (zp),Y addressing only, and its one branch is relative to
+; a target inside itself.
+prog_stub: .res 11
 
 .segment "CODE"
 
@@ -451,6 +488,10 @@ dispatch_not_e:
     BNE dispatch_not_i
     JMP cmd_identify
 dispatch_not_i:
+    CMP #'W'
+    BNE dispatch_not_w
+    JMP cmd_write
+dispatch_not_w:
     CMP #'C'
     BNE dispatch_not_c
     JMP cmd_copy
@@ -728,6 +769,146 @@ cmd_erase_have_bank:
     STA $0F11           ; restore window 1's real mapping
     JMP monitor_loop
 
+; W ss dd -- write SRAM bank ss's 4096 bytes into Flash bank dd. See the header comment for why
+; this does not erase first, why only part of it runs from RAM, and the hazard it shares with "E".
+cmd_write:
+    LDX #$01
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_write_have_src
+    JMP print_unknown_and_loop
+cmd_write_have_src:
+    STA SRC_BANK
+    JSR skip_spaces
+    JSR parse_byte
+    BCC cmd_write_have_dst
+    JMP print_unknown_and_loop
+cmd_write_have_dst:
+    ORA #$80            ; {Flash, dd} -- the value the override register wants
+    STA PROG_BANK
+
+    LDA #<msg_writing
+    STA STR_PTR
+    LDA #>msg_writing
+    STA STR_PTR+1
+    JSR print_string
+
+    ; Copy the stub into RAM before anything can make Flash unfetchable.
+    LDY #PROGSTUBLEN-1
+cmd_write_copy_stub:
+    LDA prog_stub_src,Y
+    STA prog_stub,Y
+    DEY
+    BPL cmd_write_copy_stub
+
+    LDA $0F11
+    STA SAVED_W1
+    LDA $0F12
+    STA SAVED_W2
+
+    LDA #$80            ; window 1 -> {Flash, bank 0}; the override picks the real bank per access
+    STA $0F11
+    LDA SRC_BANK
+    AND #$7F            ; window 2 -> {SRAM, ss}
+    STA $0F12
+
+    LDA #$00
+    STA PROG_DST_PTR
+    LDA #$10
+    STA PROG_DST_PTR+1  ; window 1 base = $1000
+    LDA #$00
+    STA PROG_SRC_PTR
+    LDA #$20
+    STA PROG_SRC_PTR+1  ; window 2 base = $2000
+    LDA #$10
+    STA PROG_COUNT      ; 16 x 256 bytes
+
+cmd_write_outer:
+    LDY #$00
+cmd_write_inner:
+    LDA (PROG_SRC_PTR),Y
+    CMP #$FF
+    BEQ cmd_write_next  ; already erased -- programming can only clear bits, so nothing to do
+    STA PROG_BYTE
+
+    LDA #$85            ; override: {enable=1, bank=5}
+    STA $0F02
+    LDA #$AA
+    STA $1555           ; -> physical $5555
+
+    LDA #$82            ; override: {enable=1, bank=2}
+    STA $0F02
+    LDA #$55
+    STA $1AAA           ; -> physical $2AAA
+
+    LDA #$85
+    STA $0F02
+    LDA #$A0
+    STA $1555           ; program setup
+
+    LDA PROG_BANK
+    STA $0F02           ; override: the destination bank, for the data write and the poll
+    LDA PROG_BYTE
+    JSR prog_stub       ; trigger + DQ7 poll, from RAM (chip goes busy chip-wide here)
+
+    LDA (PROG_DST_PTR),Y ; read-back verify; the chip is idle again by now
+    CMP PROG_BYTE
+    BNE cmd_write_failed
+cmd_write_next:
+    INY
+    BNE cmd_write_inner
+    INC PROG_SRC_PTR+1
+    INC PROG_DST_PTR+1
+    DEC PROG_COUNT
+    BNE cmd_write_outer
+
+    LDA #$00
+    STA $0F02           ; disable the override
+    LDA SAVED_W1
+    STA $0F11
+    LDA SAVED_W2
+    STA $0F12
+    JMP monitor_loop
+
+; A byte failed its read-back. Report where and stop, rather than carrying on over bad Flash.
+cmd_write_failed:
+    LDA #$00
+    STA $0F02
+    LDA SAVED_W1
+    STA $0F11
+    LDA SAVED_W2
+    STA $0F12
+    LDA #<msg_wfail
+    STA STR_PTR
+    LDA #>msg_wfail
+    STA STR_PTR+1
+    JSR print_string
+    LDA PROG_DST_PTR+1  ; the window-1 address that failed
+    JSR print_hex_byte
+    TYA
+    JSR print_hex_byte
+    LDA #$0D
+    JSR putchar
+    LDA #$0A
+    JSR putchar
+    JMP monitor_loop
+
+; The per-byte trigger and poll, assembled here but executed from `prog_stub` in RAM. Entered
+; with A = the byte, Y = its offset within the page, PROG_DST_PTR = the page's window-1 base.
+; DQ7 reads back as the COMPLEMENT of the byte's bit 7 while the program is in progress, and as
+; the true bit once it completes -- so EOR against the byte and test bit 7.
+prog_stub_src:
+    STA (PROG_DST_PTR),Y ; triggers the program; the chip goes busy chip-wide
+prog_stub_poll:
+    LDA (PROG_DST_PTR),Y
+    EOR PROG_BYTE
+    AND #$80
+    BNE prog_stub_poll
+    RTS
+prog_stub_end:
+PROGSTUBLEN = prog_stub_end - prog_stub_src
+.assert PROGSTUBLEN = 11, error, "prog_stub's BSS reservation is out of step with prog_stub_src"
+
 ; C ss dd -- copy Flash bank ss's 4096 bytes into SRAM bank dd. No override register needed --
 ; Flash reads never require a command sequence, only writes that change its content do.
 cmd_copy:
@@ -871,6 +1052,8 @@ msg_unknown: .byte "?",$0D,$0A,$00
 msg_running: .byte "running...",$0D,$0A,$00
 msg_erasing: .byte "erasing...",$0D,$0A,$00
 msg_id:      .byte "flash id: ",$00
+msg_writing: .byte "writing...",$0D,$0A,$00
+msg_wfail:   .byte "write failed at ",$00
 msg_window:  .byte "window ",$00
 msg_arrow:   .byte " -> {",$00
 msg_sram:    .byte "SRAM, bank ",$00
