@@ -311,51 +311,85 @@ Differences from the EPM570, all carried by `BoardConfig.epm1270`:
   user-assigned), so **`WAI` keeps working on this board**, which it cannot on
   the test bed.
 
-### Erratum: the UART cannot work as fabricated
+### Both UART signals run out of spec -- and work anyway
 
-**U5 (MCP2221A) pin 1 `VDD` is wired to VBus**, so the bridge runs at 5V -- the
+**U5 (MCP2221A) pin 1 `VDD` is wired to VBus**, so the bridge runs at 5V: the
 datasheet's 5V configuration, with the internal regulator's output decoupled on
-`VUSB` (U5.11 + C19). All three of its signals to the CPLD swing 0-5V, and each
-net carries only the bridge pin, the CPLD pin and a J3 header pin: `uTx` =
-{U5.6, U2.12, J3.19}, `uRx` = {U5.5, U2.13, J3.21}, `uRst` = {U5.4, U2.14,
-J3.22}. No series resistors, no level shifter. **Both directions break, for
-opposite reasons:**
+`VUSB` (U5.11 + C19). Each signal to the CPLD carries only the bridge pin, the
+CPLD pin and a J3 header pin -- `uTx` = {U5.6, U2.12, J3.19}, `uRx` = {U5.5,
+U2.13, J3.21}, `uRst` = {U5.4, U2.14, J3.22} -- with no series resistors and no
+level shifter. **The CoreEP4CE6 carrier is wired identically** (its `VDD` net
+includes `USB1.1 VBUS`, and `TxD`/`RxD` run bare between U5 and the FPGA), and
+its UART works: `K`, then a 4096-byte image at full line rate with nothing
+retried, then an interactive monitor session. So this is a margin question, not
+a functional one.
 
 | | | |
 |---|---|---|
-| board -> host | The CPLD drives `uRx` at 3.3V, but the MCP2221A's `VIH` is 0.8x`VDD` = **4.0V** at `VDD`=5V | a logic high is never reliably seen |
-| host -> board | The bridge drives `uTx` at 5V into a 3.3-V LVTTL input whose absolute maximum is **4.6V** | the pin's ESD clamp to VCCIO conducts whenever the line idles high, current-limited by nothing |
+| board -> host | CPLD drives `uRx` at 3.3V; `URx` is a Schmitt-trigger input spec'd `VIH` >= 0.8x`VDD` (DS20005565E, D041) = **4.0V** at `VDD`=5V | below the guaranteed high, but works -- see below |
+| host -> board | bridge drives `uTx` at `VDD`-0.7 minimum into a 3.3-V LVTTL input whose absolute maximum is **4.6V** | input clamp to VCCIO conducts while the line idles high, current limited only by the MCP's driver and landing in the 3V3 rail |
 
-The second one is not merely non-functional: it stresses the CPLD pin the whole
-time the board is plugged in, working UART or not.
+The first row is the one to read carefully, because it is easy to over-read. A
+guaranteed-`VIH` spec says where a high **must** be recognised, not where it must
+fail; below it the behaviour is simply unspecified, and the part is free to work.
+The datasheet publishes no typical for that Schmitt threshold, so it gives no way
+to bound the actual margin at 3.3V in either direction -- which is exactly why
+the CoreEP4CE6's measured result is the authority here and the spec number is
+not.
 
-This is analysis of the netlist, **not** a hardware observation. On the
-partially populated board the EPM1270 programs over JTAG and reads back
-bit-identical to the POF, so the CPLD, its configuration flash, the UFM boot ROM
-image and the JTAG path are all good -- but its bridge is not on the bus to be
-tested: the only MCP2221A the host enumerates belongs to the CoreEP4CE6 carrier.
-Whether U5 is unpopulated here, or populated with J6 unplugged, decides how much
-the fix costs; before it is fitted, it is free.
+Running U5 at 3.3V instead -- pin 1 onto 3V3, pin 11 (`VUSB`) tied to pin 1, per
+the datasheet's 3.3V configuration -- puts both directions in spec and moves no
+other net, since U6 (AMS1117-3.3) already regulates 3V3 from VBus. It is worth
+doing, and free before U5 is fitted, but it is an **improvement rather than a
+prerequisite**: what is unquantified on one part at room temperature is what
+-40..+85C, VBus anywhere in its 4.75-5.25V range (pushing `VIH` to 4.2V) and
+part-to-part spread eat into. The activity LEDs keep working either way, since
+their anodes stay on VBus through R5/R6 and a 3.3V high still leaves a red LED
+dark.
 
-So nothing yet says whether the oscillator, the CPU or the SRAM on this board
-are alive, and the UART cannot answer that -- see the LEDs below, which can.
+So **nothing here blocks this board's UART** once U5 is fitted and J6 plugged.
+The reason the host sees nothing today is simpler: this board's bridge is not on
+the bus at all -- the only MCP2221A the host enumerates belongs to the
+CoreEP4CE6 carrier. What the EPM1270 has demonstrated is that it programs over
+JTAG and reads back bit-identical to the POF, so the CPLD, its configuration
+flash, the UFM boot ROM image and the JTAG path are good. Whether the
+oscillator, the CPU and the SRAM are alive is still untested -- see the LEDs
+below, which can answer it without the bridge.
 
-The fix is a board change; nothing in the QSF can reach it. Run U5 at 3.3V per
-the datasheet's 3.3V configuration -- lift pin 1 off VBus onto 3V3, and tie pin
-11 (`VUSB`) to pin 1. 3V3 is already regulated from VBus on-board by U6
-(AMS1117-3.3), so no other net moves, and the activity LEDs keep working: their
-anodes stay on VBus through R5/R6, and a 3.3V high still leaves a red LED dark.
-On an unpopulated board that is a cut and a link; on this one it is a TSSOP-14
-rework. Without soldering, feed 3V3 externally at J2.11/J2.19/J2.30 or J4.4 with
-USB-C unplugged, leaving U5 unpowered, and use a 3.3V dongle on J3.19/J3.21 --
-accepting that `txd` then leaks a little into the unpowered bridge's ESD diode.
+`PIN_14` (`uRst`) is deliberately unassigned, and should stay that way: `RST` has
+an **internal pull-up** (DS20005565E pin table), so a tri-stated CPLD pin lets
+the bridge run. The CoreEP4CE6's R5 (10k to VBus) is the datasheet's recommended
+1-10k external pull-up, which this board omits precisely because it routes the
+pin to the CPLD instead. If the design ever wants to reset the bridge it should
+drive `uRst` **low** and tri-state to release: driving low is unambiguously in
+spec, where driving a 3.3V high into `RST`'s unpublished threshold is not.
 
-`PIN_14` (`uRst`, the bridge's RST#) is deliberately left unassigned: no port
-exists for it, so `RESERVE_ALL_UNUSED_PINS` makes it a tri-stated input, which
-is the only safe state while U5 is at 5V -- the bridge's own internal pull-up on
-RST# is what keeps it enumerating. Giving the design a port to drive it is worth
-doing only after the rework, since a 3.3V high would not clear that 4.0V `VIH`
-either.
+### J6 has no CC pull-downs, so it needs an A-to-C cable
+
+The USB-C receptacle gets `d+`/`d-` right -- A6/B6 and A7/B7 are both wired, so
+the port is orientation-independent -- but **CC1 (A5) and CC2 (B5) are
+unconnected**, and the board carries no 5.1k resistor anywhere (R1-R4 are the 1k
+JTAG pull-ups, R5-R11 the 680R LED resistors). Without an Rd pull-down on each
+CC pin the board is not a compliant Type-C sink: a Type-C source sees no
+attachment and never turns VBUS on, so a **C-to-C cable delivers no power at
+all**. A legacy A-to-C cable works, because a Type-A host's VBUS is live
+unconditionally. The fix before population is two 5.1k resistors, CC1 and CC2
+each to 0V.
+
+This matters for diagnosis as much as for power, because it is one of several
+ways to get a board that programs over JTAG but never enumerates. The others are
+bad solder on the connector -- note that VBUS (A4/A9) and GND (A1/A12) are large
+pads while `d+`/`d-` are not, so power arriving says nothing about the data pair
+-- an unpopulated or misplaced U5, and a USB-Blaster clone back-feeding 3.3V
+into J4.4, which can light the board up with no USB cable attached at all.
+
+**LED7 separates these without instruments.** It sits on 3V3 through R11, so it
+is lit whenever the rail is up. With the Blaster unplugged and only the USB-C
+cable connected: LED7 lit means VBUS, U6 and the connector's power pads are all
+good, so a failure to enumerate is in `d+`/`d-` or U5 itself; LED7 dark means no
+VBUS, i.e. the cable type above, the connector's solder, or U6. If LED7 only
+lights when the Blaster is attached, the Blaster is powering the board and USB-C
+is delivering nothing.
 
 ### Observability without the UART: four LEDs on CPLD pins
 
@@ -401,9 +435,13 @@ programming file, so the image is baked in at synthesis and needs no
 provisioning step. 421/6272 LEs (7%), 8192 memory bits, closing 50MHz in all
 three timing corners.
 
-Before powering that board: its MCP2221A is wired to VBUS, so it drives 5V into
-a 3.3V FPGA input until its VDD is moved to 3V3 (and VUSB tied to VDD, which is
-how its datasheet specifies 3.3V operation). The Flash socket's SST39SF040 is a
+Its MCP2221A is wired to VBUS, so it drives 5V into a 3.3V FPGA input, and the
+FPGA drives 3.3V back into a `URx` pin whose guaranteed `VIH` is 4.0V at that
+supply. Both are out of spec and both have worked at full line rate throughout
+bring-up; moving its `VDD` to 3V3 (and tying VUSB to VDD, which is how the
+datasheet specifies 3.3V operation) is the fix, and buys margin rather than
+function. The EPM1270 section discusses this in full, since it applies there
+identically. The Flash socket's SST39SF040 is a
 5V part for the same reason, which is why that socket stays empty and the boot
 ROM is on-chip.
 
