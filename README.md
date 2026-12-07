@@ -1133,6 +1133,56 @@ polling) rather than approximated away -- see the `SimMemorySpec`/
 this project's stance elsewhere (AC-timing enforcement, `Cpu6502`'s
 cycle-accurate ISA) of not approximating real hardware behavior.
 
+**Verified on hardware, 2026-12-07** -- on a real SST39SF040, with the monitor
+booted out of Flash rather than serial-loaded, which is what finally exercised
+the RAM-resident `erase_stub`:
+
+```
+> P F
+window 15 -> {Flash, bank 0}     <- the monitor is executing from Flash
+> M 1000
+1000: A2 FF 9A 4C 06 F0 A9 20 8D 28 02 A9 60 8D 2B 02
+> S F 0F                          <- shadow window 15 into SRAM bank 15
+> P F
+window 15 -> {SRAM, bank 15}     <- the monitor now runs from RAM
+> E 00
+erasing...
+> M 1000
+1000: FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+> I
+flash id: BF B7
+```
+
+Note the `S` first, and why it is not optional: bank 0 is the only bank with
+content, so it is the only decisive erase target -- and it is also where the
+monitor is executing from. Shadowing window 15 into SRAM bank 15 (spare in the
+default map) moves the running code to RAM so the Flash underneath it can be
+erased safely. That is exactly what the shadow command's header says it is for,
+and this was its first use on hardware. **The monitor cannot erase the bank it is
+executing from**; `S` is the way round that, not a workaround.
+
+Erasing destroys the boot image, so recovery matters: re-running
+`provisionFlashCoreEp4ce6` restored bank 0 and the board booted from Flash
+again, making the whole provision -> boot -> shadow -> erase -> re-provision
+cycle repeatable.
+
+### What the monitor cannot do: program Flash
+
+`E`, `C` and `S` cover erase and both read directions, but **nothing in the
+monitor writes to Flash** -- there is no `$A0` byte-program sequence anywhere in
+`monitor.s`, and no inverse of `C` (no SRAM-bank-to-Flash-bank copy). The only
+thing in the project that programs Flash is `BootstrapTop`, and it writes one
+bank from an image baked into its bitstream at build time, which means a Quartus
+compile and a bitstream swap for every change.
+
+So the board can currently erase its own Flash but cannot refill it. Closing
+that would be a `W ss dd`-style command (write SRAM bank `ss` into Flash bank
+`dd`) reusing the bank-override machinery `E` already has, plus the 4-write
+`$A0` program sequence and `DQ7` polling per byte -- comparing against *that
+byte's own* bit 7, not erase's "wait for 1" shortcut (see `SimMemory`'s header).
+With it, a serial-loaded image could be burned to Flash from the monitor with no
+bootstrap bitstream involved at all.
+
 Two real, non-obvious problems came up building this, both worth knowing if
 this ever needs touching again:
 
