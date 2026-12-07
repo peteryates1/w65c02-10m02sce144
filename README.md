@@ -1233,6 +1233,44 @@ Both banks match `monitor.bin` head and tail, vectors included. So the board can
 now update its own Flash end to end, and `BootstrapTop` is only needed to get the
 *first* image onto a blank chip.
 
+#### `D` cannot program Flash, and says nothing about it
+
+Worth knowing before it wastes an afternoon: `D` into a Flash-mapped window is a
+**silent no-op**. `D` does a plain `STA`, and a plain write is not a program
+operation -- the chip reads it as an unrecognised command byte, resets its
+internal sequence state to idle, and leaves storage alone. `D` prints no error,
+so the deposit looks like it worked and a following `M` shows the old content.
+Confirmed on hardware, against an SRAM control to rule out anything else:
+
+```
+> P 1 82
+window 1 -> {Flash, bank 2}
+> D 1000 42 43 44
+> M 1000
+1000: FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF   <- nothing happened
+> I
+flash id: BF B7                                          <- chip is fine
+> P 1 01
+window 1 -> {SRAM, bank 1}
+> D 1000 42 43 44
+> M 1000
+1000: 42 43 44 8F 7B CA C6 A6 86 2F A3 AF AA 2A AF 8A   <- SRAM: it sticks
+```
+
+(The bytes after the deposit in that last dump are uninitialised SRAM garbage --
+the real power-up state `SimMemory` notes it does not model, since it zero-fills
+instead.)
+
+`W` is the way to write Flash. `S` is the way to make a Flash-mapped window
+genuinely depositable: shadow it into SRAM first, after which `D` through it
+behaves normally -- which is what the `D 8000 EA` assertion at the end of
+`W65C02FlashCommandsSpec` is checking.
+
+Nothing currently stops a `D` at a Flash-mapped address. A guard is possible and
+cheap -- the target window is the address's high nibble, so its page-table entry
+is `$0F10 + window` and bit 7 says Flash -- but it would change the behaviour of
+a working command, so it is noted here rather than assumed.
+
 **Hazard, shared with `E` and not guarded against in either**: neither command
 can safely target the Flash bank the monitor is itself executing from (window
 15's bank, on a board that boots from Flash). `E` on it destroys the running code
