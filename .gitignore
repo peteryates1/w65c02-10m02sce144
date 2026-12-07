@@ -44,3 +44,7 @@ project/metals.sbt
 
 # Backup files
 *.bak
+
+# Python bytecode, e.g. from importing tools/w65c02load.py as a module
+__pycache__/
+*.pyc
