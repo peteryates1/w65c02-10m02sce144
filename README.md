@@ -472,10 +472,25 @@ identically. The Flash socket's SST39SF040 is a 5V part, which is
 why the boot ROM is on-chip rather than in Flash -- but the socket is populated
 and the chip works; see the Flash sections above.
 
-That board has been brought up. Configured over USB-Blaster, the CPU fetches its
-reset vector from the M9K, runs the bootloader, falls through to the loader (it is
-built with `-DNOFLASH=1`, so the Flash probe is compiled out) and acknowledges
-with `K`.
+That board has been brought up, and now **boots from Flash the way the EPM570
+and EPM1270 are meant to**. Configured over USB-Blaster, the CPU fetches its
+reset vector from the M9K boot ROM, which listens briefly for a host's `L`,
+probes Flash bank 0 at `$1FFC`/`$1FFD`, finds `$F000` there and hands over --
+with no host attached and nothing sent over serial:
+
+```
+> P F
+window 15 -> {Flash, bank 0}
+```
+
+That is the whole proof: the code answering the prompt is in Flash, reached
+through window 15, and the page table is still the untouched power-on default
+(windows 1-14 on SRAM banks 1-14) -- which the serial-loader path would not have
+left, since it repoints window 15 at SRAM bank 15.
+
+The serial path still works and is still the recovery route: build with
+`-DNOFLASH=1` (or just spam `L` during the listen window) and the loader
+acknowledges with `K` as before.
 Loading `monitor.s` over the UART then proves the MMU on real silicon:
 `DE AD BE EF` deposited through window 1 at SRAM bank 1, `P 1 19` to bank 25
 showing unrelated contents, `P 1 01` back again, and all **sixteen** bytes of the
@@ -1060,12 +1075,12 @@ nor an empty socket could produce `BF B7`.
 The chip is **blank** -- and the dumps reading `$FF` rather than alternating
 `BF B7` is the self-check that `I` left Product Identification mode cleanly.
 
-One consequence worth noting: a populated-but-erased Flash means the
-*Flash-probing* boot ROM would now work on this board too, since it reads
-`$FF`/`$FF` at `$1FFC`/`$1FFD` and falls through to the loader exactly as
-intended. `-DNOFLASH=1` is still what gets built here, but it is now a choice
-rather than a necessity, and dropping it would make this carrier a genuine test
-of the EPM570's boot path rather than a simplified stand-in.
+This is also what made the rest possible: with a readable Flash, bank 0 could be
+provisioned and the board switched to the *Flash-probing* boot ROM, so it now
+exercises the EPM570's real boot path instead of standing in for it. The
+`-DNOFLASH=1` variant remains built and remains correct for a board with an
+empty socket -- the probing variant degrades to the same behaviour anyway, since
+an erased chip reads `$FF`/`$FF` at the vector and falls through to the loader.
 
 The three boards fit three different members of the same family, and the test
 bed is the odd one out:
@@ -1267,8 +1282,9 @@ RAM from in the first place.
 *build time*: no runtime JTAG data-transfer protocol is needed at all, just
 the ordinary "load a `.sof`" every JTAG tool already does.
 
-Intended real-hardware flow (see [Open items](#open-items) -- unverified,
-no board exists yet):
+Real-hardware flow, **verified on the CoreEP4CE6** (2026-12-07) against a real
+SST39SF040 -- `sbt fitBootstrapCoreEp4ce6 provisionFlashCoreEp4ce6`, then
+`sbt fitCoreEp4ce6 programCoreEp4ce6`:
 
 1. JTAG-load `BootstrapTop`'s `.sof` as **volatile SRAM configuration**
    (not persistent programming).
@@ -1278,6 +1294,32 @@ no board exists yet):
    `W65C02GlueTop` image and reset. The W65C02 then boots normally via
    `$FFFC/$FFFD`, exactly as designed in [Memory map](#memory-map) -- no
    different from any other power-on.
+
+#### The WE# bug this found, and why simulation could not
+
+The first real run left the Flash completely blank. `io.weN` was driven from
+`isWrite`, which is asserted for an entire bus cycle -- so across the erase
+sequence's six back-to-back write states **WE# never went high**. The chip
+latches the address on WE#'s falling edge and the data on its rising edge, and
+the datasheet's own Data#-Polling description counts command bytes by "the
+rising edge of the fourth/sixth WE# pulse": one continuous assertion is *one*
+write, so the entire command sequence was silently discarded. WE# now pulses per
+cycle -- low for ticks 1-4 (80ns against `TWP`'s 40ns minimum), high for tick 5
+plus the next cycle's tick 0 (40ns against `TWPH`'s 30ns) -- with address and
+data held stable across the whole 120ns, so `TAS`/`TAH`/`TDS`/`TDH` all have
+room.
+
+`BootstrapTopSpec` passed throughout, and that is worth being precise about
+rather than calling it a missing assertion. It detects bus cycles via the
+synthetic `cycleStart` signal and synthesizes one `SimMemory.write` per detected
+cycle, which models the DUT's *intent* -- six logical writes and one long WE#
+assertion are indistinguishable at that level of abstraction. The fix therefore
+came with a test that watches the physical waveform instead: at least six
+separate WE# pulses, every low pulse >= `TWP`, every gap between them >=
+`TWPH`. It fails against the old RTL. (The older test also had to stop
+classifying cycles by `!weN`, since WE# is now high at tick 0 when `cycleStart`
+fires; it peeks the DUT's own `isWrite` intent, tagged `simPublic` for the same
+reason `dataOut` already was.)
 
 ### Why a separate image, and the `CPU_BE` wrinkle
 
@@ -1361,13 +1403,13 @@ in the HDL plus `AUTO_OPEN_DRAIN_PINS` -- not a pin setting.
 
 ## Open items
 
-- **The bootstrap flow itself (see [Bootstrap](#bootstrap-flash-provisioning))
-  is unverified beyond simulation and a Quartus fit/timing run** -- no board
-  exists yet, so JTAG-loading `BootstrapTop`'s `.sof` as volatile SRAM
-  configuration, letting it run against a real SST39VF040, and reconfiguring
-  back to the normal image have never actually happened. Only the erase+
-  program bus-sequencing logic itself has been verified, in simulation
-  (`BootstrapTopSpec`), the same as everything else in this list.
+- ~~**The bootstrap flow itself is unverified beyond simulation**~~ -- **done**,
+  2026-12-07, on the CoreEP4CE6 against a real SST39SF040. The whole flow ran:
+  volatile `.sof` load, erase+program of bank 0, reconfigure back to the normal
+  image, and an unassisted boot out of Flash. It took one real RTL fix that
+  simulation structurally could not catch -- see
+  [Bootstrap](#bootstrap-flash-provisioning). The flow is still unexercised
+  against the SST39**VF**040 specifically, and on the MAX10/MAX II boards.
 - **Booting from an on-chip BRAM ROM instead was tried and ruled out** --
   it would have deleted `BootstrapTop` outright (the reset vector would come
   from the bitstream, so no Flash provisioning step would exist at all), made

@@ -491,14 +491,19 @@ object W65C02GlueTopVerilog extends App {
 // Build the image first, from firmware/w65c02:
 //   sbt bootRomNoFlash     (or: cl65 -t none -C ufm.cfg --cpu 65C02 -Wa -DNOFLASH=1 \
 //                                   -o bootloader-noflash.bin bootloader.s)
-// The filename differs from the Flash-probing variant on purpose: the two differ only by
-// -DNOFLASH, are both exactly 1KB, and so a stale one would pass the size check below.
-// NOFLASH matters: this carrier's Flash is blank, so there is no image to check for and the
-// loader is the only sensible path. It is a choice rather than a necessity now that the socket
-// is known populated and readable -- the Flash-probing variant would also fall through to the
-// loader, since an erased chip reads $FF/$FF where the reset vector would be.
+// The filename differs from the no-Flash variant on purpose: the two differ only by -DNOFLASH,
+// are both exactly 1KB, and so a stale one would pass the size check below.
+//
+// This carrier now boots the way the EPM570 and EPM1270 are meant to: the Flash-probing variant.
+// Bank 0 is provisioned (see BootstrapTop and README's Bootstrap section), so the probe finds a
+// real reset vector at $1FFC/$1FFD and hands over to it -- no host attached, nothing loaded over
+// serial. bootloader-noflash.bin is still built and is still the right choice for a board whose
+// socket is empty, but selecting it here would mean this board never exercises the boot path the
+// real ones use, which is most of why it exists. (An erased chip reads $FF/$FF at the vector and
+// falls through to the loader, so the probing variant is safe either way -- it degrades to the
+// no-Flash behaviour rather than hanging.)
 object W65C02GlueTopCoreEp4ce6Verilog extends App {
-  private val imagePath = "firmware/w65c02/bootloader-noflash.bin"
+  private val imagePath = "firmware/w65c02/bootloader.bin"
 
   private def bootImage(): Seq[Int] = {
     val f = new java.io.File(imagePath)

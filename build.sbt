@@ -201,8 +201,11 @@ generateGlue := (hdl / Compile / runMain).toTask(" glue.boards.W65C02GlueTopVeri
 // taskDyn, not two .value calls: sbt evaluates independent dependencies in any
 // order, and this generator *reads* the boot ROM off disk, so the assembly has
 // to have finished first. This is the ordering the footgun lives in.
+// bootRomFlash, not bootRomNoFlash: this board boots from Flash bank 0 like the real ones (see
+// W65C02GlueTopCoreEp4ce6Verilog's header). Provision the bank first with
+// `sbt fitBootstrapCoreEp4ce6 provisionFlashCoreEp4ce6`.
 generateCoreEp4ce6 := Def.taskDyn {
-  val _ = bootRomNoFlash.value
+  val _ = bootRomFlash.value
   (hdl / Compile / runMain).toTask(" glue.boards.W65C02GlueTopCoreEp4ce6Verilog")
 }.value
 
