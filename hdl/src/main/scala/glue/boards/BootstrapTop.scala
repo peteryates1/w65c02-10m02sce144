@@ -85,6 +85,24 @@ class BootstrapTop(rom: Seq[Int], targetBank: Int = 0) extends Component {
     // clk50 ticks -- matches Phi2Gen's highTicksSlow (120ns), the same datasheet-derived margin
     // that already comfortably covers the SST39VF040's real access/cycle time.
     val busCycleTicks = 6
+    // WE# must pulse ONCE PER WRITE CYCLE rather than stay low across consecutive ones. The chip
+    // latches the address on WE#'s falling edge and the data on its rising edge (DS20005022
+    // Figure 8 and the TWP/TWPH specs), and its own Data#-Polling description counts command
+    // bytes by "the rising edge of the fourth/sixth WE# pulse" -- so a WE# held low across the
+    // erase sequence's six back-to-back writes is ONE write as far as the chip is concerned, and
+    // the whole command sequence is silently discarded.
+    //
+    // Found on real silicon (a blank SST39SF040 that stayed blank), NOT in simulation: the
+    // cycle-level test bench synthesizes one SimMemory.write per bus cycle it detects, so six
+    // logical writes and one long WE# assertion are indistinguishable to it. BootstrapTopSpec now
+    // also watches the physical waveform, which is what would have caught this.
+    //
+    // At 20ns a tick: WE# low for ticks 1-4 (80ns, against TWP's 40ns minimum) and high for tick
+    // 5 plus the next cycle's tick 0 (40ns, against TWPH's 30ns). Address and data are held
+    // stable across the entire cycle, so TAS (0ns), TAH (30ns), TDS (40ns) and TDH (0ns) all have
+    // the full 120ns to play with. Tick 0 doubles as address setup before the strobe falls.
+    val weStrobeFirstTick = 1
+    val weStrobeLastTick  = 4
     val tickCounter = Reg(UInt(log2Up(busCycleTicks) bits)) init 0
     val lastTick = tickCounter === U(busCycleTicks - 1, tickCounter.getWidth bits)
     // Consecutive bus cycles within a single JEDEC sequence (e.g. the erase sequence's six back-
@@ -112,7 +130,8 @@ class BootstrapTop(rom: Seq[Int], targetBank: Int = 0) extends Component {
     val pageOut = Bits(7 bits)
     val addrOut = Bits(12 bits)
     val dataOut = Bits(8 bits)
-    val isWrite = Bool()
+    val isWrite = Bool()  // this cycle is a write: drive cpuD, hold OE# deasserted
+    val weStrobe = Bool() // WE# asserted right now -- a sub-window of a write cycle, see above
     // Peeked directly by BootstrapTopSpec for write-cycle data, rather than reading it back
     // through the shared tri-state cpuD net: that net is only driven by whichever side (this
     // DUT, on a write, or the test bench standing in for Flash, on a read) is active this cycle,
@@ -120,14 +139,19 @@ class BootstrapTop(rom: Seq[Int], targetBank: Int = 0) extends Component {
     // combinational re-settle of the net in this cosim -- reading the DUT's own drive intent
     // directly sidesteps that arbitration entirely.
     dataOut.addTag(spinal.core.sim.SimPublic)
+    // Peeked for the same reason dataOut is: now that WE# only pulses for part of a write cycle,
+    // weN is no longer a valid way for a test bench to classify the cycle it has just detected
+    // (at tick 0 of a write, WE# is still high). The DUT's own intent is the unambiguous signal.
+    isWrite.addTag(spinal.core.sim.SimPublic)
     pageOut := 0
     addrOut := 0
     dataOut := 0
     isWrite := False
+    weStrobe := False
 
     io.page  := pageOut
     io.cpuA  := B(0, 4 bits) ## addrOut
-    io.weN   := !isWrite
+    io.weN   := !weStrobe
     io.oeN   := isWrite
     when(isWrite) { io.cpuD := dataOut } // undriven (Hi-Z) during reads -- Flash drives it back
 
@@ -145,6 +169,7 @@ class BootstrapTop(rom: Seq[Int], targetBank: Int = 0) extends Component {
         addrOut := addr
         dataOut := data
         isWrite := True
+        weStrobe := tickCounter >= weStrobeFirstTick && tickCounter <= weStrobeLastTick
         when(lastTick) { tickCounter := 0; goto(next) } otherwise { tickCounter := tickCounter + 1 }
       }
 
@@ -279,6 +304,13 @@ object BootstrapTopVerilog extends App {
   val image = build("monitor.s")
   assert(image.length == 0x1000, s"expected a full 4K ROM image, got ${image.length} bytes")
 
-  SpinalConfig(mode = Verilog, targetDirectory = "boards/10m02sce144-bootstrap/generated")
-    .generate(new BootstrapTop(image.toSeq))
+  // Both bootstrap boards get the same RTL from the same compiled image -- the device, the pins
+  // and the SDC differ, the component does not -- so one generator emits both rather than
+  // duplicating the cl65 build, the same way W65C02GlueTopVerilog handles its three glue boards.
+  // The CoreEP4CE6 target is the one that can actually be run: it is the only board in the tree
+  // with a populated Flash socket.
+  Seq("boards/10m02sce144-bootstrap/generated", "boards/coreep4ce6-bootstrap/generated")
+    .foreach { dir =>
+      SpinalConfig(mode = Verilog, targetDirectory = dir).generate(new BootstrapTop(image.toSeq))
+    }
 }

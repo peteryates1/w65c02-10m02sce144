@@ -1,0 +1,97 @@
+# Quartus project: BootstrapTop on the CoreEP4CE6 test bed -- the Flash-provisioning bitstream,
+# NOT the normal glue-logic image (see ../coreep4ce6/w65c02_glue.qsf for that one). Own .sof:
+# JTAG-load this as volatile SRAM configuration to erase+program Flash bank 0 with the boot image
+# baked into this bitstream's own M9K at build time, then reconfigure the FPGA back to the normal
+# w65c02_glue image and reset -- see README's Bootstrap section.
+#
+# This is the board that makes BootstrapTop testable at all: it is the only one in the tree with
+# a populated Flash socket (verified -- the chip reports JEDEC ID $BF/$B7), so the sequencing that
+# BootstrapTopSpec has only ever checked against SimMemory can finally be checked against a real
+# SST39SF040.
+#
+# Same physical board and same netlist as ../coreep4ce6/w65c02_glue.qsf, reusing the identical
+# physical pin number for every signal. Only the pins BootstrapTop's io actually contains are
+# assigned here; everything else (cpuRwb, cpuSync, cpuPhi2, cpuRdy, cpuMlb, cpuVpb, cpuSob, the
+# UART pins) is not part of this component at all.
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY BootstrapTop
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVTTL"
+set_global_assignment -name SDC_FILE bootstrap.sdc
+set_global_assignment -name VERILOG_FILE generated/BootstrapTop.v
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 18.1.1
+set_global_assignment -name LAST_QUARTUS_VERSION "18.1.1 Lite Edition"
+
+# Same reason as the glue project: a pin this design needs overlaps nCEO, which Quartus otherwise
+# keeps reserved for configuration chaining.
+set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
+
+# Weak pull-ups rather than the glue project's plain tri-state, and the difference matters here.
+# cpuBe and cpuResB hold the real W65C02 tri-stated and in reset for this bitstream's whole
+# lifetime, but its remaining *inputs* -- PHI2, IRQB, NMIB, RDY, SOB -- are not in this
+# component's io and so are driven by nothing. Floating CMOS inputs on a part that is still
+# powered is what the pull-ups avoid; the CPU is held in reset regardless, so a static high on
+# PHI2 is harmless (the 65C02S is fully static).
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED WITH WEAK PULL-UP"
+
+# ---- 50MHz reference clock (the core board's own oscillator; same pin as the glue project) ----
+set_location_assignment PIN_23 -to clk50
+
+# ---- 65C02 bus (U2) -- cpuA is an FPGA-driven OUTPUT here (see BootstrapTop's header comment),
+# unlike the glue project where it is an input. Same physical pins either way. ----
+set_location_assignment PIN_83 -to cpuA[0]
+set_location_assignment PIN_85 -to cpuA[1]
+set_location_assignment PIN_77 -to cpuA[2]
+set_location_assignment PIN_87 -to cpuA[3]
+set_location_assignment PIN_99 -to cpuA[4]
+set_location_assignment PIN_101 -to cpuA[5]
+set_location_assignment PIN_104 -to cpuA[6]
+set_location_assignment PIN_106 -to cpuA[7]
+set_location_assignment PIN_111 -to cpuA[8]
+set_location_assignment PIN_113 -to cpuA[9]
+set_location_assignment PIN_115 -to cpuA[10]
+set_location_assignment PIN_120 -to cpuA[11]
+set_location_assignment PIN_114 -to cpuA[12]
+set_location_assignment PIN_112 -to cpuA[13]
+set_location_assignment PIN_110 -to cpuA[14]
+set_location_assignment PIN_105 -to cpuA[15]
+
+# ---- shared data bus (CPU / SRAM / Flash) ----
+set_location_assignment PIN_76 -to cpuD[0]
+set_location_assignment PIN_80 -to cpuD[1]
+set_location_assignment PIN_84 -to cpuD[2]
+set_location_assignment PIN_72 -to cpuD[3]
+set_location_assignment PIN_86 -to cpuD[4]
+set_location_assignment PIN_98 -to cpuD[5]
+set_location_assignment PIN_100 -to cpuD[6]
+set_location_assignment PIN_103 -to cpuD[7]
+
+# ---- the two 65C02 control lines this component drives (both held low throughout) ----
+set_location_assignment PIN_70 -to cpuBe
+set_location_assignment PIN_59 -to cpuResB
+
+# ---- memory control ----
+set_location_assignment PIN_137 -to sramCeN
+set_location_assignment PIN_138 -to flashCeN
+set_location_assignment PIN_121 -to weN
+set_location_assignment PIN_119 -to oeN
+
+# ---- PAGE0-6 bank register -> SRAM/Flash A12-18 ----
+set_location_assignment PIN_132 -to page[0]
+set_location_assignment PIN_133 -to page[1]
+set_location_assignment PIN_128 -to page[2]
+set_location_assignment PIN_136 -to page[3]
+set_location_assignment PIN_135 -to page[4]
+set_location_assignment PIN_129 -to page[5]
+set_location_assignment PIN_124 -to page[6]
+
+# ---- status ----
+# This carrier has no user LEDs (its only LEDs are the two power indicators and the MCP2221A's
+# own activity pair), so done/error go on the two free FPGA pins that the netlist brings out to
+# the J3 breakout and nothing else: PIN_58 -> J3.3 and PIN_55 -> J3.4, both otherwise unconnected,
+# so they are probeable with a meter if a run ever needs diagnosing. They are not the primary
+# check though -- provisioning is verified by reconfiguring the normal glue image and reading the
+# Flash back with the monitor's "I" and "M", which needs no probe at all.
+set_location_assignment PIN_58 -to done
+set_location_assignment PIN_55 -to error

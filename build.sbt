@@ -41,6 +41,9 @@ lazy val hdl = (project in file("hdl"))
 //   sbt fitEpm570 / fitEpm1270    Quartus compile + fit/timing summary
 //   sbt fitCoreEp4ce6             ditto
 //   sbt programCoreEp4ce6         configure the FPGA over USB-Blaster
+//   sbt generateBootstrap         Verilog for both Flash-provisioning bitstreams
+//   sbt fitBootstrapCoreEp4ce6    Quartus compile of the CoreEP4CE6 bootstrap image
+//   sbt provisionFlashCoreEp4ce6  load it (volatile) and write monitor.s into Flash bank 0
 //   sbt programEpm570             write the CPLD's config flash + UFM (persistent)
 //   sbt programEpm1270           ditto, EPM1270T144C5
 //   sbt "bringUp monitor.s"       configure, then load the image over serial
@@ -75,6 +78,9 @@ lazy val fitEpm570          = taskKey[Unit]("full Quartus compile of the EPM570T
 lazy val fitEpm1270         = taskKey[Unit]("full Quartus compile of the EPM1270T144C5 board")
 lazy val fitCoreEp4ce6      = taskKey[Unit]("full Quartus compile of the CoreEP4CE6 test bed")
 lazy val programCoreEp4ce6  = taskKey[Unit]("configure the CoreEP4CE6's FPGA over JTAG")
+lazy val generateBootstrap  = taskKey[Unit]("generate Verilog for both Flash-provisioning bitstreams")
+lazy val fitBootstrapCoreEp4ce6 = taskKey[Unit]("full Quartus compile of the CoreEP4CE6 bootstrap bitstream")
+lazy val provisionFlashCoreEp4ce6 = taskKey[Unit]("load the bootstrap bitstream (volatile) to write Flash bank 0")
 lazy val programEpm570      = taskKey[Unit]("program the EPM570T100C5's config flash + UFM over JTAG")
 lazy val programEpm1270     = taskKey[Unit]("program the EPM1270T144C5's config flash + UFM over JTAG")
 lazy val bringUp            = inputKey[Unit]("configure the FPGA, then load an image over serial")
@@ -214,6 +220,30 @@ fitEpm1270 := {
   ufmMif.value
   quartusCompile(quartusBin.value, (ThisBuild / baseDirectory).value / "boards" / "epm1270t144c5",
                  "w65c02_glue", streams.value.log)
+}
+
+// BootstrapTopVerilog builds firmware/w65c02/monitor.s through cl65 itself and bakes the
+// resulting 4096-byte image into the bitstream's own on-chip ROM, so there is no appImage
+// dependency to declare here -- the image is a *generation-time* input, exactly as the
+// CoreEP4CE6 glue image's boot ROM is.
+generateBootstrap := Def.taskDyn {
+  (hdl / Compile / runMain).toTask(" glue.boards.BootstrapTopVerilog")
+}.value
+
+fitBootstrapCoreEp4ce6 := {
+  generateBootstrap.value
+  quartusCompile(quartusBin.value,
+                 (ThisBuild / baseDirectory).value / "boards" / "coreep4ce6-bootstrap",
+                 "bootstrap", streams.value.log)
+}
+
+// Deliberately a .sof and deliberately NOT persistent: this bitstream exists only long enough to
+// erase and program Flash bank 0, after which the FPGA is reconfigured back to the normal glue
+// image. Programming it into the device's configuration flash would leave a board that
+// re-provisions its Flash on every power-up.
+provisionFlashCoreEp4ce6 := {
+  val boardDir = (ThisBuild / baseDirectory).value / "boards" / "coreep4ce6-bootstrap"
+  programImage(quartusBin.value, boardDir, "bootstrap.sof", jtagCable.value, streams.value.log)
 }
 
 fitCoreEp4ce6 := {

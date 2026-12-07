@@ -26,9 +26,16 @@ import spinal.core.sim._
 // combined test.
 //
 // Cycle-boundary detection: consecutive bus cycles within a single JEDEC sequence don't
-// necessarily toggle flashCeN/weN/oeN/page/cpuA between them (real, valid chip behavior -- see
-// BootstrapTop's `cycleStart` comment), so this watches `core.cycleStart` (tagged simPublic)
-// instead of trying to infer boundaries from the bus signals themselves.
+// necessarily toggle flashCeN/oeN/page/cpuA between them (CE# staying low across back-to-back
+// command bytes is real, valid chip behavior -- see BootstrapTop's `cycleStart` comment), so this
+// watches `core.cycleStart` (tagged simPublic) instead of trying to infer boundaries from the bus
+// signals themselves.
+//
+// The limit of that approach, and why the second test below exists: synthesizing one
+// SimMemory.write per detected cycle models the DUT's *intent*, so it cannot distinguish six
+// separate writes from a single WE# assertion held low across all six. Real hardware can, and
+// did -- a blank SST39SF040 stayed blank because WE# never pulsed. The waveform test checks the
+// physical strobe against the datasheet's TWP/TWPH directly.
 class BootstrapTopSpec extends AnyFunSuite {
 
   // A deliberately varied test pattern: some bytes already $FF (must be skipped, not
@@ -88,7 +95,10 @@ class BootstrapTopSpec extends AnyFunSuite {
           val page = dut.io.page.toInt
           val addr = dut.io.cpuA.toInt & 0xFFF
           val physAddr = mem.physAddr(page, addr)
-          val isWrite = !dut.io.weN.toBoolean
+          // Not `!dut.io.weN`: WE# only pulses for ticks 1-4 of a write cycle (see
+          // BootstrapTop's weStrobe comment), so at tick 0 -- which is exactly when cycleStart
+          // fires -- it is still high. Peek the DUT's own write intent instead.
+          val isWrite = dut.dut.core.isWrite.toBoolean
           if (!isWrite) {
             val value = mem.read(SimMemory.Flash, physAddr, elapsedNs = 1000.0, nowNs = nowNs)
             dut.io.busValue #= value
@@ -131,6 +141,50 @@ class BootstrapTopSpec extends AnyFunSuite {
       }
       assert(mem.flash(mem.physAddr(adjacentBank, 0)) == 0x77,
         "an adjacent page's sentinel must be untouched")
+    }
+  }
+
+  test("WE# pulses once per write cycle, meeting the SST39SF040's TWP and TWPH") {
+    SimConfig.compile(new BootstrapTestHarness(testRom, targetBank)).doSim(seed = 1) { dut =>
+      dut.io.clk50 #= false
+      dut.io.busDrive #= false
+      fork {
+        while (true) {
+          sleep(10) // 20ns period == 50MHz
+          dut.io.clk50 #= !dut.io.clk50.toBoolean
+        }
+      }
+
+      // The erase sequence's six writes all happen before the first read, and with nothing
+      // driving cpuD the FSM then parks in erasePoll (DQ7 never reads back as 1) -- so a short
+      // window captures exactly the back-to-back write burst this test is about, with no need to
+      // model the Flash at all.
+      val lowPulses = scala.collection.mutable.ArrayBuffer[Double]()
+      val highGaps = scala.collection.mutable.ArrayBuffer[Double]()
+      var prevHigh = true
+      var lastEdgeNs = 0.0
+      while (simTime() < 2000) {
+        val high = dut.io.weN.toBoolean
+        if (high != prevHigh) {
+          val width = simTime().toDouble - lastEdgeNs
+          if (high) lowPulses += width else highGaps += width
+          lastEdgeNs = simTime().toDouble
+          prevHigh = high
+        }
+        sleep(1)
+      }
+
+      assert(lowPulses.length >= 6,
+        "each of the erase sequence's six writes needs its own WE# pulse; saw " +
+          s"${lowPulses.length} -- a WE# held low across them is one write to the chip")
+      lowPulses.foreach { w =>
+        assert(w >= 40.0, s"a WE# low pulse of ${w}ns violates TWP (40ns min)")
+      }
+      // The first gap is from time 0 to the very first falling edge, which is the FSM's own
+      // start-up (tick 0 of the first write) rather than a gap between two writes.
+      highGaps.drop(1).foreach { w =>
+        assert(w >= 30.0, s"a WE# high gap of ${w}ns between writes violates TWPH (30ns min)")
+      }
     }
   }
 }
