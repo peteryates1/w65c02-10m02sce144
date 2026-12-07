@@ -44,6 +44,7 @@ lazy val hdl = (project in file("hdl"))
 //   sbt generateBootstrap         Verilog for both Flash-provisioning bitstreams
 //   sbt fitBootstrapCoreEp4ce6    Quartus compile of the CoreEP4CE6 bootstrap image
 //   sbt provisionFlashCoreEp4ce6  load it (volatile) and write monitor.s into Flash bank 0
+//   sbt configFlashCoreEp4ce6     write the CoreEP4CE6's EPCS16 so it boots standalone
 //   sbt programEpm570             write the CPLD's config flash + UFM (persistent)
 //   sbt programEpm1270           ditto, EPM1270T144C5
 //   sbt "bringUp monitor.s"       configure, then load the image over serial
@@ -61,12 +62,16 @@ lazy val cl65Cmd    = settingKey[String]("cc65's cl65 driver")
 lazy val quartusBin = settingKey[File]("Quartus bin/ directory")
 lazy val jtagCable  = settingKey[String]("cable name for quartus_pgm")
 lazy val serialPort = settingKey[String]("host tty the board's UART appears on")
+lazy val epcsDevice = settingKey[String]("CoreEP4CE6 serial configuration device")
 
 ThisBuild / cl65Cmd    := sys.props.getOrElse("cl65", sys.env.getOrElse("CL65", "cl65"))
 ThisBuild / quartusBin := file(sys.props.getOrElse("quartusBin",
   sys.env.getOrElse("QUARTUS_BIN", "/opt/altera/18.1/quartus/bin")))
 ThisBuild / jtagCable  := sys.props.getOrElse("jtagCable", "USB-Blaster")
 ThisBuild / serialPort := sys.props.getOrElse("serialPort", "/dev/ttyACM0")
+// Read back over JTAG rather than guessed: the device reports silicon ID 0x14, which is EPCS16
+// (EPCS4 is 0x12; EPCS64 is 0x16, and the programmer rejects it outright on this board).
+ThisBuild / epcsDevice := sys.props.getOrElse("epcsDevice", "EPCS16")
 
 lazy val bootRomFlash       = taskKey[File]("1KB boot ROM that probes Flash (EPM570 UFM)")
 lazy val bootRomNoFlash     = taskKey[File]("1KB boot ROM for a board with no Flash fitted")
@@ -81,6 +86,7 @@ lazy val programCoreEp4ce6  = taskKey[Unit]("configure the CoreEP4CE6's FPGA ove
 lazy val generateBootstrap  = taskKey[Unit]("generate Verilog for both Flash-provisioning bitstreams")
 lazy val fitBootstrapCoreEp4ce6 = taskKey[Unit]("full Quartus compile of the CoreEP4CE6 bootstrap bitstream")
 lazy val provisionFlashCoreEp4ce6 = taskKey[Unit]("load the bootstrap bitstream (volatile) to write Flash bank 0")
+lazy val configFlashCoreEp4ce6 = taskKey[Unit]("write the CoreEP4CE6's EPCS so it boots standalone")
 lazy val programEpm570      = taskKey[Unit]("program the EPM570T100C5's config flash + UFM over JTAG")
 lazy val programEpm1270     = taskKey[Unit]("program the EPM1270T144C5's config flash + UFM over JTAG")
 lazy val bringUp            = inputKey[Unit]("configure the FPGA, then load an image over serial")
@@ -152,6 +158,11 @@ def programImage(bin: File, boardDir: File, image: String, cable: String, log: L
 
 def programSof(bin: File, boardDir: File, cable: String, log: Logger): Unit =
   programImage(bin, boardDir, "w65c02_glue.sof", cable, log)
+
+// Quartus ships prebuilt Serial Flash Loader images keyed by JTAG IDCODE. The EP4CE6's is
+// 020F10DD -- shared with the Cyclone 10 LP 10CL006, which is why jtagconfig names both.
+def sflImage(bin: File, idcode: String): File =
+  bin.getParentFile / "common" / "devinfo" / "programmer" / s"sfl_enhanced_01_$idcode.sof"
 
 def firmwareDir(base: File): File = base / "firmware" / "w65c02"
 
@@ -247,6 +258,56 @@ fitBootstrapCoreEp4ce6 := {
 provisionFlashCoreEp4ce6 := {
   val boardDir = (ThisBuild / baseDirectory).value / "boards" / "coreep4ce6-bootstrap"
   programImage(quartusBin.value, boardDir, "bootstrap.sof", jtagCable.value, streams.value.log)
+}
+
+// Cyclone IV E is SRAM-configured: a .sof lasts until power-down. To make the board come up on
+// its own it has to go into the module's EPCS serial configuration flash, which the FPGA reads in
+// Active Serial mode at power-on. None of the AS pins (ASDO/nCSO/DCLK/DATA0, pins 6/8/12/13)
+// clash with this design -- they stay reserved in the fit -- so no RTL or pin change is needed.
+//
+// The two-step is not optional and is the part worth recording. Programming a .jic writes the
+// flash *through* the FPGA, which must first be configured with a Serial Flash Loader. The
+// Programmer GUI does that implicitly; from the command line it does not, and
+// `quartus_pgm -o "p;x.jic"` on its own fails with "Flash Loader IP not loaded on device 1".
+// So load Quartus's prebuilt SFL for this IDCODE first, then program the .jic.
+//
+// Leaves the FPGA holding the SFL, not this design -- so the board needs a power cycle (or an
+// nCONFIG pulse) to actually run what was just written, which is also what makes the result
+// unambiguous: after a power cycle, whatever runs came from the EPCS.
+configFlashCoreEp4ce6 := {
+  val log      = streams.value.log
+  val bin      = quartusBin.value
+  val boardDir = (ThisBuild / baseDirectory).value / "boards" / "coreep4ce6"
+  val sof      = boardDir / "output_files" / "w65c02_glue.sof"
+  if (!sof.exists()) sys.error(s"$sof does not exist -- run `sbt fitCoreEp4ce6` first")
+  val jic = boardDir / "output_files" / "w65c02_glue.jic"
+
+  val dev = epcsDevice.value
+  log.info(s"quartus_cpf -c -d $dev -s EP4CE6E22C8 ${sof.getName} ${jic.getName}")
+  val cpf = Process(Seq(quartusTool(bin, "quartus_cpf"), "-c", "-d", dev, "-s", "EP4CE6E22C8",
+                        sof.getAbsolutePath, jic.getAbsolutePath), boardDir) !
+    ProcessLogger(l => if (l.contains("Error")) log.error(l.trim), l => log.error(l))
+  if (cpf != 0) sys.error(s"quartus_cpf failed (exit $cpf)")
+
+  val sfl = sflImage(bin, "020f10dd")
+  if (!sfl.exists()) sys.error(s"Serial Flash Loader image not found at $sfl")
+  log.info(s"loading the Serial Flash Loader (${sfl.getName}) -- required before a .jic write")
+  // Not programImage: that resolves names inside a board's output_files/, and this image lives
+  // in the Quartus install tree.
+  val sflRc = Process(Seq(quartusTool(bin, "quartus_pgm"), "-c", jtagCable.value, "-m", "JTAG",
+                          "-o", s"p;${sfl.getAbsolutePath}"), boardDir) !
+    ProcessLogger(l => if (l.contains("Successfully") || l.contains("Error")) log.info(l.trim),
+                  l => log.error(l))
+  if (sflRc != 0) sys.error(s"loading the Serial Flash Loader failed (exit $sflRc)")
+
+  log.info("programming + verifying the EPCS")
+  val rc = Process(Seq(quartusTool(bin, "quartus_pgm"), "-c", jtagCable.value, "-m", "JTAG",
+                       "-o", s"pv;${jic.getAbsolutePath}"), boardDir) !
+    ProcessLogger(l => if (Seq("silicon ID", "Successfully", "Error").exists(l.contains))
+                         log.info(l.trim),
+                  l => log.error(l))
+  if (rc != 0) sys.error(s"EPCS programming failed (exit $rc)")
+  log.info("done -- POWER CYCLE the board to boot from the EPCS (the FPGA currently holds the SFL)")
 }
 
 fitCoreEp4ce6 := {

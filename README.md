@@ -500,6 +500,53 @@ then ran a deposited `RTS` out of banked SRAM and returned to the prompt. Quartu
 18.1.1 on that host reproduces this workstation's fit exactly: the same 421 LEs,
 8192 memory bits, +4.585ns worst setup and +0.187ns worst hold.
 
+### Standalone boot: the EPCS16 configuration flash
+
+Everything above configures the Cyclone IV over JTAG, which is SRAM
+configuration -- it lasts until power-down. For the board to come up on its own
+the bitstream has to go into the module's **EPCS serial configuration flash**,
+which the FPGA reads in Active Serial mode at power-on. `sbt
+configFlashCoreEp4ce6` does that. Combined with the monitor already living in
+Flash bank 0, the result is a board that powers up into a running system with
+nothing attached but power.
+
+**The device is an EPCS16**, established by reading it rather than from a
+datasheet -- Waveshare's pages refuse automated fetches. With the Serial Flash
+Loader configured, the programmer reports `Device 1 silicon ID is 0x14`, which is
+EPCS16; EPCS4 is `0x12`, and EPCS64 (`0x16`) is rejected outright with "Can't
+recognize silicon ID". It is a setting (`-DepcsDevice=...`) rather than a
+hardcode, but the default is the measured value. The blank-check also failed
+before the first write, i.e. the device arrived with something already in it,
+presumably a factory demo.
+
+No RTL or pin change was needed: the Active Serial pins -- ASDO/DATA1 (6),
+nCSO (8), DCLK (12), DATA0 (13) -- are all reserved and unused by this design,
+as the fitter's pin report confirms, and MSEL[2:0] (94/96/97) are strapped on the
+module.
+
+**The two-step is the part worth recording.** Programming a `.jic` writes the
+flash *through* the FPGA, which must first be configured with a Serial Flash
+Loader. The Programmer GUI does that implicitly; the command line does not, so
+`quartus_pgm -o "p;x.jic"` on its own fails with `Flash Loader IP not loaded on
+device 1` -- which looks like a cable or device problem and is neither. Quartus
+ships prebuilt SFL images keyed by JTAG IDCODE, so the task loads
+`sfl_enhanced_01_020f10dd.sof` first (020F10DD being the EP4CE6's IDCODE, shared
+with the Cyclone 10 LP 10CL006 -- which is why `jtagconfig` names both) and then
+programs the `.jic`.
+
+The task leaves the FPGA holding the SFL rather than this design, so a **power
+cycle** is required to run what was just written. That is also what makes the
+result unambiguous: a power cycle clears SRAM configuration, so anything running
+afterwards came from the EPCS.
+
+One thing that makes power-on safe here, worth knowing because it is not
+obvious: during configuration the FPGA's user I/O are tri-stated with weak
+pull-ups, so `cpuResB` and `cpuBe` float high -- the CPU is neither held in reset
+nor tri-stated. It does not matter, because `cpuPhi2` is also an FPGA output and
+therefore static during configuration. A 65C02 with no clock edges cannot
+execute anything, so the bus stays quiet until the FPGA takes over and its POR
+asserts reset properly.
+
 The 10M02SCE144 (TQFP-144) is **not** pin-compatible with the rest of the MAX10
 family; the 10M04SCE144 (EQFP-144) is, all the way up to the 10M25. So the
 10M04 board is the one to build on if there's any chance of wanting a bigger
@@ -583,6 +630,7 @@ check.
 | `sbt fitEpm570`, `sbt fitEpm1270` | full Quartus compile; depend on `ufmMif`, because Quartus initialises the UFM from it |
 | `sbt fitCoreEp4ce6` | ditto for the test bed -- 26s from clean, including firmware and generation |
 | `sbt programCoreEp4ce6` | configures the FPGA over USB-Blaster |
+| `sbt configFlashCoreEp4ce6` | writes the CoreEP4CE6's EPCS16 serial configuration flash, so the FPGA configures itself at power-on |
 | `sbt programEpm570`, `sbt programEpm1270` | writes the CPLD's configuration flash and UFM -- **non-volatile**, so the board self-boots afterwards with no host attached |
 | `sbt "bringUp monitor.s"` | assembles, configures, and loads over serial -- 7s to a live prompt |
 
