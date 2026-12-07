@@ -44,6 +44,24 @@ package glue.sim
 // Byte program (4 writes):
 //   1. $AA -> $5555   2. $55 -> $2AAA   3. $A0 -> $5555   4. <data> -> <target address>
 //
+// Software ID / Product Identification (3 writes in, 1 out):
+//   1. $AA -> $5555   2. $55 -> $2AAA   3. $90 -> $5555
+//   Exit: $F0 -> any address (the datasheet's 3-write exit ending $F0 -> $5555 is equivalent).
+// While in this mode, reads return the manufacturer ID at even addresses and the device ID at
+// odd ones, for ANY address: the mode is chip-wide. That is what makes it the only *positive*
+// test for "is a Flash chip actually there" -- an erased chip and an empty socket both read
+// $FF everywhere, so plain data reads cannot tell them apart. It is also why firmware that
+// lives in Flash must run the entry write, the two reads and the exit from RAM, exactly as it
+// must for an erase (see monitor.s's `id_stub`).
+//
+// The two IDs are constructor parameters because only one of them is pinned down by a datasheet
+// this project has actually read. $BF is SST's manufacturer ID (stated in both the SST39SF040
+// and the SST25VF080B datasheets), and $B7 is the SST39SF040's device ID (DS20005022 Table 2,
+// note 5: "SST39SF040 Device ID = B7H, is read with A0 = 1"). The SST39VF040/LF040 device IDs
+// are deliberately NOT guessed here -- Microchip's download redirect refuses automated fetches
+// -- so the defaults describe an SF040, and the tests assert the *mechanism* rather than a magic
+// number. Fill in the real value when a datasheet for the fitted part is to hand.
+//
 // Any write that doesn't match the next expected (address, byte) pair resets the sequence to
 // idle with no effect -- matching real chip behavior, and consistent with plain "not a
 // recognized command" Flash writes already being a no-op. Programming can only CLEAR bits
@@ -97,7 +115,8 @@ object SimMemory {
 // SimMemorySpec (verifies the state machine/timing arithmetic directly, fast, against the real
 // defaults) vs. W65C02FlashCommandsSpec/BootstrapTopSpec (verify the real bus mechanics, using a
 // short override purely for automated-suite speed).
-class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.0) {
+class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.0,
+                flashMfrId: Int = 0xBF, flashDeviceId: Int = 0xB7) {
   import SimMemory._
 
   val sram  = new Array[Int](512 * 1024) // zero-initialized; real SRAM powers up with garbage
@@ -106,6 +125,9 @@ class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.
   val flash = Array.fill(512 * 1024)(0xFF)
 
   private var flashCmdState: FlashCmdState = Idle
+  // Software ID mode is a persistent *device* mode, not a step in a command sequence: the
+  // sequence returns to Idle once entered, and only an $F0 write leaves it.
+  private var idMode: Boolean = false
   private var busyUntilNs: Double = Double.NegativeInfinity // -infinity == not busy
   private var busyTargetByte: Int = 0xFF // meaningful only while busy -- see class header
 
@@ -135,6 +157,7 @@ class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.
       case Sram => sram(addr)
       case Flash =>
         if (nowNs < busyUntilNs) (~busyTargetByte) & 0x80 // DQ7 data polling -- see class header
+        else if (idMode) if ((addr & 1) == 0) flashMfrId else flashDeviceId
         else flash(addr)
     }
   }
@@ -158,6 +181,12 @@ class SimMemory(pageEraseNs: Double = 25000000.0, byteProgramNs: Double = 10000.
       case (Unlocked1, UnlockAddr2, 0x55)            => flashCmdState = Unlocked2
       case (Unlocked2, UnlockAddr1, 0x80)            => flashCmdState = EraseArmed
       case (Unlocked2, UnlockAddr1, 0xA0)            => flashCmdState = ProgramArmed
+      case (Unlocked2, UnlockAddr1, 0x90)            => idMode = true;  flashCmdState = Idle
+      case (Unlocked2, UnlockAddr1, 0xF0)            => idMode = false; flashCmdState = Idle
+      // Single-write exit, to any address. A plain data write of $F0 to an idle chip really is
+      // this command on the real part, so catching it here is the hardware's behaviour, not a
+      // shortcut.
+      case (Idle, _, 0xF0)                           => idMode = false
       case (EraseArmed, UnlockAddr1, 0xAA)           => flashCmdState = EraseArmedUnlocked1
       case (EraseArmedUnlocked1, UnlockAddr2, 0x55)  => flashCmdState = EraseArmedUnlocked2
       case (EraseArmedUnlocked2, sectorAddr, 0x30) =>

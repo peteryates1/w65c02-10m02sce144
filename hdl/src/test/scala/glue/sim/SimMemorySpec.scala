@@ -159,4 +159,81 @@ class SimMemorySpec extends AnyFunSuite {
     assert(mem.read(SimMemory.Flash, addr, 100.0, nowNs = 1.0) == 0x11,
       "an aborted (out-of-order) program sequence must not write anything")
   }
+
+  private def issueIdEntry(mem: SimMemory, nowNs: Double): Unit = {
+    mem.write(SimMemory.Flash, 0x5555, 0xAA, elapsedNs = 100.0, nowNs)
+    mem.write(SimMemory.Flash, 0x2AAA, 0x55, elapsedNs = 100.0, nowNs)
+    mem.write(SimMemory.Flash, 0x5555, 0x90, elapsedNs = 100.0, nowNs)
+  }
+
+  test("software ID mode reads the manufacturer ID at even addresses and the device ID at odd ones, chip-wide") {
+    val mem = new SimMemory()
+    mem.flash(0x00000) = 0x11 // real content: must be hidden while in ID mode, and back after
+    mem.flash(0x00001) = 0x22
+
+    issueIdEntry(mem, nowNs = 0.0)
+
+    assert(mem.read(SimMemory.Flash, 0x00000, 100.0, 0.0) == 0xBF,
+      "an even address should read SST's manufacturer ID")
+    assert(mem.read(SimMemory.Flash, 0x00001, 100.0, 0.0) == 0xB7,
+      "an odd address should read the device ID")
+    // Chip-wide, which is the entire reason firmware has to run this from RAM.
+    assert(mem.read(SimMemory.Flash, 0x3ABCC, 100.0, 0.0) == 0xBF,
+      "ID mode must apply at ANY even address, not just $0000")
+    assert(mem.read(SimMemory.Flash, 0x3ABCD, 100.0, 0.0) == 0xB7,
+      "ID mode must apply at ANY odd address, not just $0001")
+
+    mem.write(SimMemory.Flash, 0x1234, 0xF0, elapsedNs = 100.0, nowNs = 0.0) // single-write exit
+    assert(mem.read(SimMemory.Flash, 0x00000, 100.0, 0.0) == 0x11,
+      "normal reads should resume once ID mode is exited")
+    assert(mem.read(SimMemory.Flash, 0x00001, 100.0, 0.0) == 0x22)
+  }
+
+  test("the datasheet's three-write ID exit is equivalent to the single $F0 write") {
+    val mem = new SimMemory()
+    mem.flash(0) = 0x5A
+    issueIdEntry(mem, nowNs = 0.0)
+    assert(mem.read(SimMemory.Flash, 0, 100.0, 0.0) == 0xBF)
+    mem.write(SimMemory.Flash, 0x5555, 0xAA, elapsedNs = 100.0, nowNs = 0.0)
+    mem.write(SimMemory.Flash, 0x2AAA, 0x55, elapsedNs = 100.0, nowNs = 0.0)
+    mem.write(SimMemory.Flash, 0x5555, 0xF0, elapsedNs = 100.0, nowNs = 0.0)
+    assert(mem.read(SimMemory.Flash, 0, 100.0, 0.0) == 0x5A,
+      "the three-write exit should leave ID mode too")
+  }
+
+  test("the reported IDs are configurable, since only the SST39SF040's is datasheet-confirmed") {
+    val mem = new SimMemory(flashMfrId = 0xBF, flashDeviceId = 0xD7)
+    issueIdEntry(mem, nowNs = 0.0)
+    assert(mem.read(SimMemory.Flash, 0, 100.0, 0.0) == 0xBF)
+    assert(mem.read(SimMemory.Flash, 1, 100.0, 0.0) == 0xD7,
+      "a board with a different part fitted should be modellable without editing the model")
+  }
+
+  test("entering ID mode leaves Flash contents untouched") {
+    val mem = new SimMemory()
+    mem.flash(0x20000) = 0x7E
+    issueIdEntry(mem, nowNs = 0.0)
+    mem.write(SimMemory.Flash, 0, 0xF0, elapsedNs = 100.0, nowNs = 0.0)
+    assert(mem.read(SimMemory.Flash, 0x20000, 100.0, 0.0) == 0x7E,
+      "ID mode is a read mode -- it must not alter storage")
+  }
+
+  test("a mis-addressed ID entry aborts the sequence without entering ID mode") {
+    val mem = new SimMemory()
+    mem.flash(0) = 0x3C
+    mem.write(SimMemory.Flash, 0x5555, 0xAA, elapsedNs = 100.0, nowNs = 0.0)
+    mem.write(SimMemory.Flash, 0x2AAA, 0x55, elapsedNs = 100.0, nowNs = 0.0)
+    mem.write(SimMemory.Flash, 0x1234, 0x90, elapsedNs = 100.0, nowNs = 0.0) // wrong address
+    assert(mem.read(SimMemory.Flash, 0, 100.0, 0.0) == 0x3C,
+      "a mis-addressed ID entry must not take effect")
+  }
+
+  test("program data of $F0 is still data -- the single-write ID exit must not swallow it") {
+    val mem = new SimMemory()
+    issueEraseSequence(mem, 0x40000, nowNs = 0.0)
+    issueProgramSequence(mem, 0x40000, 0xF0, nowNs = 26000000.0)
+    val v = mem.read(SimMemory.Flash, 0x40000, elapsedNs = 100.0, nowNs = 26000000.0 + 20000.0)
+    assert(v == 0xF0,
+      "$F0 as a program sequence's 4th byte is data, not an ID-exit command")
+  }
 }

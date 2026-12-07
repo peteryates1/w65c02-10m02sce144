@@ -938,6 +938,7 @@ accept:
 | `P` | list all 15 page-table entries (windows 1-15) |
 | `P n` | show window `n`'s current page-table entry |
 | `P n vv` | set window `n`'s page-table entry to `vv`, then show it |
+| `I` | read the Flash chip's JEDEC software ID (manufacturer, device) -- the only *positive* test that a chip is present |
 | `E bb` | erase Flash bank `bb` (one 4K page) -- see [Flash management](#flash-management-ecs) |
 | `C ss dd` | copy Flash bank `ss`'s 4096 bytes into SRAM bank `dd` |
 | `S n dd` | "shadow" window `n`: copy its current content into SRAM bank `dd`, then repoint window `n` at `{SRAM, dd}` |
@@ -995,6 +996,76 @@ command set (`D`/`M` round-trip, `P` both bare-list and `n vv` set, `G`
 via the trampoline, and `E`/`C`/`S` -- see
 [Flash management](#flash-management-ecs) below) over a real PTY as part of
 verifying this.
+
+### Reading the Flash, and why `I` exists
+
+Reading Flash *data* needs nothing special: the page table's bit 7 selects
+Flash, so `P 1 80` points window 1 at Flash bank 0 and `M 1000` dumps it. The
+glue logic already decodes `isFlash` and stretches PHI2 to `highTicksSlow`
+(`Phi2Gen`) for the slower part, so the access is correctly timed with no
+firmware involvement.
+
+What that *cannot* tell you is whether a chip is there at all. An erased
+SST39xF040 reads `$FF` at every address, and so does an empty socket with
+nothing driving the shared data bus -- `P 1 80` then `M 1000` showing sixteen
+`$FF` bytes is exactly what both look like. The JEDEC software ID is the only
+positive test available without already knowing what is programmed:
+
+```
+> I
+flash id: BF B7
+```
+
+`$BF` is SST's manufacturer ID. `$B7` is the SST39SF040 (DS20005022 Table 2,
+note 5) -- the part on the CoreEP4CE6 carrier. The SST39VF040 on the EPM570
+board and the SST39LF040 on the EPM1270 report different device IDs, which this
+project has deliberately **not** guessed: Microchip's download redirect refuses
+automated fetches, so no datasheet for those parts has actually been read here.
+`I` therefore prints the raw bytes rather than decoding them, which is both
+honest and what you want on a bench. `SimMemory` takes the pair as constructor
+parameters for the same reason, and its tests assert the mechanism rather than a
+magic number.
+
+Three writes enter Product Identification mode (`$AA`->`$5555`, `$55`->`$2AAA`,
+`$90`->`$5555`) and an `$F0` write to any address leaves it. The mode is
+chip-**wide**, exactly like an erase: once entered, every Flash read returns an
+ID byte, including the monitor's own instruction fetches on a board where it
+runs from Flash (window 15). So the entry write, both reads and the exit all run
+from `id_stub`, a 31-byte position-independent routine copied into RAM, for the
+same reason `E`'s trigger and poll loop do. Only the first two unlock writes can
+run in place, because the chip is still in normal Read mode until the third.
+
+### The CoreEP4CE6's Flash is the 5V part
+
+The three boards fit three different members of the same family, and the test
+bed is the odd one out:
+
+| board | part | VDD range | socket fed |
+|---|---|---|---|
+| `epm570t100c5` (primary) | SST39**VF**040 | 2.7-3.6V | 3V3 |
+| `epm1270t144c5` | SST39**LF**040-55 | 3.0-3.6V | 3V3 |
+| `coreep4ce6` | SST39**SF**040-70 | **4.5-5.5V** | **5V** (`U3.32` -> the barrel jack) |
+
+Only one direction of that is a problem, and it is not the one that looks
+alarming. The SST39SF040's inputs are **TTL-level**: `VIL` 0.8V max, `VIH` 2.0V
+min (`VIHC` = `VDD`-0.3 appears only in the CMOS standby-current spec, and is
+not needed for function). So the FPGA driving 3.3V into a 5V-powered Flash is
+comfortably **in spec** -- unlike the MCP2221A's ratiometric 0.8x`VDD`
+threshold, this part does not care what `VDD` is. Reads and command sequences
+both work.
+
+The reverse direction is the out-of-spec one: when the Flash drives the shared
+`CPU_D0..7`, it swings to ~5V into the 3.3V 65C02 (U2), the 3.3V AS6C4008 (U4)
+and the Cyclone IV's 3.3V VCCIO, all of which clamp to their own supply with the
+current limited only by the Flash's output drive. It is survivable and has
+evidently been survived, but it is the reason the product boards use the VF/LF
+part. Note the SF part cannot simply be run at 3.3V -- its range starts at 4.5V.
+
+So there are two coherent configurations. Leave it as built and the Flash reads
+correctly today, at the cost of 5V excursions on the bus during Flash reads.
+Or fit an SST39VF040 and move `U3.32` from the 5V net to 3V3 -- one cut and one
+link on a through-hole board -- which puts both directions in spec and makes the
+test bed match the primary board, which is the point of a test bed.
 
 ## Flash management (E/C/S)
 

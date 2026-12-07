@@ -7,6 +7,7 @@
 ;   P               list all 15 page-table entries (windows 1-15)
 ;   P n             show window n's current page-table entry
 ;   P n vv          set window n's page-table entry to vv, then show it
+;   I               read the Flash chip's JEDEC software ID (manufacturer, device)
 ;   E bb            erase Flash bank bb (one 4K page -- see Flash management below)
 ;   C ss dd         copy Flash bank ss's 4096 bytes into SRAM bank dd
 ;   S n dd          "shadow" window n: copy its current content into SRAM bank dd, then
@@ -39,6 +40,26 @@
 ; not window 1's real page-table entry -- does the actual bank-hopping for each command byte.
 ; "C"/"S" don't need any of this (Flash reads never require a command sequence): they just use
 ; ordinary page-table writes through scratch windows 1/2.
+;
+; "I" exists because a plain read cannot answer "is the Flash chip actually there". An erased
+; SST39xF040 reads $FF at every address, and so does an empty socket with nothing driving the
+; shared data bus -- the two are indistinguishable, so "P 1 80" followed by "M 1000" showing all
+; $FF proves precisely nothing. The JEDEC software ID is the only *positive* test available
+; without already knowing what is programmed: three writes put the chip into Product
+; Identification mode, after which it returns its manufacturer ID at even addresses and its
+; device ID at odd ones, and an $F0 write returns it to normal reads.
+;
+; Expected manufacturer ID is $BF for any SST part. The only device ID this project has from a
+; datasheet it actually read is $B7, the SST39SF040 (DS20005022 Table 2, note 5) -- which is the
+; part fitted to the CoreEP4CE6 carrier. The SST39VF040 on the EPM570 board and the SST39LF040 on
+; the EPM1270 will report something else, deliberately not guessed at here; "I" prints the raw
+; bytes rather than decoding them, which is both honest and what you want on a bench.
+;
+; Note that ID mode is chip-WIDE, exactly like an erase: once entered, every Flash read returns
+; an ID byte, including the monitor's own instruction fetches on a board where it runs from Flash
+; (window 15). So the entry write, both reads and the exit all run from `id_stub` in RAM, for the
+; same reason "E"'s trigger and poll do. Only the first two unlock writes can run in place, since
+; the chip is still in normal Read mode until the third.
 ;
 ; A second, easy-to-miss consequence of there being one physical Flash chip: it goes busy
 ; CHIP-WIDE while erasing, not just in the sector being erased -- so once "E" triggers the erase,
@@ -84,6 +105,11 @@ trampoline: .res 4 ; JSR <patched addr 2 bytes> ; RTS -- see header comment
 ; run from RAM since Flash goes chip-wide busy while erasing). No per-call patching needed
 ; (always targets window 1's fixed base), so this is 9 fully fixed bytes, poked once at boot.
 erase_stub: .res 9
+; The "I" command's ID-mode routine, copied from `id_stub_src` on each use (31 bytes is more than
+; is worth poking in byte by byte the way erase_stub is, and a copied template stays readable as
+; assembly). It contains no branches and no references to itself, so it runs correctly from here
+; despite being assembled elsewhere.
+id_stub: .res 31
 
 .segment "CODE"
 
@@ -421,6 +447,10 @@ dispatch_not_p:
     BNE dispatch_not_e
     JMP cmd_erase
 dispatch_not_e:
+    CMP #'I'
+    BNE dispatch_not_i
+    JMP cmd_identify
+dispatch_not_i:
     CMP #'C'
     BNE dispatch_not_c
     JMP cmd_copy
@@ -560,6 +590,81 @@ copy_4k_inner:
     DEC COPY_COUNT
     BNE copy_4k_outer
     RTS
+
+; I -- read the Flash chip's JEDEC software ID. See the header comment for why this is the only
+; positive test that a chip is present, and why most of it has to run from RAM.
+cmd_identify:
+    LDA #<msg_id
+    STA STR_PTR
+    LDA #>msg_id
+    STA STR_PTR+1
+    JSR print_string
+
+    ; Copy the stub into RAM first: once ID mode is entered, nothing can be fetched from Flash,
+    ; and that includes the template itself on a Flash-resident monitor.
+    LDY #IDSTUBLEN-1
+cmd_id_copy:
+    LDA id_stub_src,Y
+    STA id_stub,Y
+    DEY
+    BPL cmd_id_copy
+
+    LDA $0F11
+    STA SAVED_W1
+    LDA #$80            ; {Flash, bank 0} -- bank irrelevant, overridden below
+    STA $0F11
+
+    ; Unlock writes 1 and 2 are safe in place: the chip is still in normal Read mode until the
+    ; third write, which id_stub does.
+    LDA #$85            ; override: {enable=1, bank=5}
+    STA $0F02
+    LDA #$AA
+    STA $1555           ; window 1 base ($1000) + offset $555 -> physical $5555
+
+    LDA #$82            ; override: {enable=1, bank=2}
+    STA $0F02
+    LDA #$55
+    STA $1AAA           ; -> physical $2AAA
+
+    JSR id_stub         ; enters ID mode, reads both bytes into SCRATCH/SCRATCH2, exits again
+
+    LDA #$00
+    STA $0F02           ; disable the override
+    LDA SAVED_W1
+    STA $0F11           ; restore window 1's real mapping
+
+    LDA SCRATCH
+    JSR print_hex_byte
+    LDA #' '
+    JSR putchar
+    LDA SCRATCH2
+    JSR print_hex_byte
+    LDA #$0D
+    JSR putchar
+    LDA #$0A
+    JSR putchar
+    JMP monitor_loop
+
+; The ID-mode routine, assembled here but executed from `id_stub` in RAM. Position-independent:
+; immediate, absolute and zero-page addressing only, no branches, no self-references.
+id_stub_src:
+    LDA #$85
+    STA $0F02           ; override: {enable=1, bank=5}
+    LDA #$90
+    STA $1555           ; -> physical $5555. THE CHIP IS IN ID MODE FROM HERE: every byte below
+                        ; must already be in RAM, which it is.
+    LDA #$80            ; override: {enable=1, bank=0}
+    STA $0F02
+    LDA $1000           ; physical $0000, A0=0 -> manufacturer ID
+    STA SCRATCH
+    LDA $1001           ; physical $0001, A0=1 -> device ID
+    STA SCRATCH2
+    LDA #$F0
+    STA $1000           ; ID exit; any address will do, so window 1's base is as good as any
+    RTS
+id_stub_end:
+IDSTUBLEN = id_stub_end - id_stub_src
+.assert IDSTUBLEN = 31, error, "id_stub's BSS reservation is out of step with id_stub_src"
 
 ; E bb -- erase Flash bank bb (one 4K page). See the header comment for why this goes through
 ; the Flash bank-override register rather than window 1's real page-table entry.
@@ -765,6 +870,7 @@ msg_prompt:  .byte $0D,$0A,"> ",$00
 msg_unknown: .byte "?",$0D,$0A,$00
 msg_running: .byte "running...",$0D,$0A,$00
 msg_erasing: .byte "erasing...",$0D,$0A,$00
+msg_id:      .byte "flash id: ",$00
 msg_window:  .byte "window ",$00
 msg_arrow:   .byte " -> {",$00
 msg_sram:    .byte "SRAM, bank ",$00
