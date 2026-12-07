@@ -108,8 +108,7 @@ set_location_assignment PIN_7 -to page[6]
 # no level shifter. Both directions break, for opposite reasons:
 #
 #   board -> host   The CPLD drives uRx at 3.3V, but the MCP2221A's VIH is 0.8*VDD = 4.0V at
-#                   VDD=5V, so a logic high is never reliably seen. Confirmed on hardware: the
-#                   boot ROM's 'K' never reaches the host.
+#                   VDD=5V, so a logic high is never reliably seen.
 #   host -> board   The bridge drives uTx at 5V into a 3.3-V LVTTL input whose absolute maximum
 #                   is 4.6V. The pin's ESD clamp to VCCIO conducts continuously while the line
 #                   idles high, with nothing to limit the current. This stresses the part

@@ -329,13 +329,16 @@ opposite reasons:**
 The second one is not merely non-functional: it stresses the CPLD pin the whole
 time the board is plugged in, working UART or not.
 
-Confirmed on hardware, on the partially populated board: the EPM1270 programs
-and verifies over JTAG without error, and the host enumerates the bridge
-(`04d8:00dd`, `/dev/ttyACM0`) -- but listening across a re-program, which
-re-initialises the device and restarts the CPU, captures **zero bytes** where the
-boot ROM's `K` should arrive ~150ms later. That is the predicted symptom, so it
-says nothing yet about whether the CPU, the oscillator or the SRAM are alive:
-there is no path for them to answer on until this is fixed.
+This is analysis of the netlist, **not** a hardware observation. On the
+partially populated board the EPM1270 programs over JTAG and reads back
+bit-identical to the POF, so the CPLD, its configuration flash, the UFM boot ROM
+image and the JTAG path are all good -- but its bridge is not on the bus to be
+tested: the only MCP2221A the host enumerates belongs to the CoreEP4CE6 carrier.
+Whether U5 is unpopulated here, or populated with J6 unplugged, decides how much
+the fix costs; before it is fitted, it is free.
+
+So nothing yet says whether the oscillator, the CPU or the SRAM on this board
+are alive, and the UART cannot answer that -- see the LEDs below, which can.
 
 The fix is a board change; nothing in the QSF can reach it. Run U5 at 3.3V per
 the datasheet's 3.3V configuration -- lift pin 1 off VBus onto 3V3, and tie pin
@@ -353,6 +356,34 @@ is the only safe state while U5 is at 5V -- the bridge's own internal pull-up on
 RST# is what keeps it enumerating. Giving the design a port to drive it is worth
 doing only after the rework, since a 3.3V high would not clear that 4.0V `VIH`
 either.
+
+### Observability without the UART: four LEDs on CPLD pins
+
+This board can be made to talk without the bridge, a scope or a logic analyser,
+which the EPM570 board cannot. Four LEDs hang directly off CPLD pins,
+**active-high**, each through a 680R resistor to 0V -- so driving the pin high
+lights it:
+
+| CPLD pin | chain | also on |
+|---|---|---|
+| 67 | R7 -> LED3 -> 0V | J2.8 |
+| 68 | R8 -> LED4 -> 0V | J2.7 |
+| 69 | R10 -> LED6 -> 0V | J2.6 |
+| 70 | R9 -> LED5 -> 0V | J2.5 |
+
+(The resistor-to-LED pairing is scrambled in the netlist -- 69 goes through R10
+to LED6, 70 through R9 to LED5 -- which matters only when probing a specific
+part.) LED7 is not a user LED: it sits on 3V3 through R11, so it is a power
+indicator, lit whenever the regulator is up. LED1/LED2 are the bridge's own
+activity LEDs on U5's GP0/GP1, anodes on VBus, driven by the MCP2221A rather
+than the CPLD.
+
+A counter driving one of these is enough to prove the 50MHz oscillator, the
+CPLD's VCCINT/VCCIO rails and the fabric all work, and the remaining three can
+carry a status code -- PHI2 alive, reset released, SYNC seen, a write to SRAM
+acknowledged. Pins 67-70 are also on J2, so the same signals are probeable at
+the header. None of the four is assigned by `w65c02_glue.qsf`, so they are
+currently tri-stated inputs and dark.
 
 `boards/coreep4ce6/` is a **bring-up test bed**, not a product: a Waveshare
 CoreEP4CE6 (EP4CE6E22C8, Cyclone IV E) on a carrier that reproduces the same
