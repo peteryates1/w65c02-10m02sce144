@@ -99,6 +99,33 @@ set_location_assignment PIN_6 -to page[5]
 set_location_assignment PIN_7 -to page[6]
 
 # ---- UART, crossed as always: the bridge's TX is our RX ----
+#
+# BOARD ERRATUM -- this UART cannot work as fabricated, and no setting here can fix it.
+# U5 (MCP2221A) pin 1 VDD is wired to VBus, i.e. the part runs at 5V: that is the datasheet's
+# 5V configuration, with the internal regulator's output decoupled on VUSB (U5.11 + C19). Its
+# three signals to the CPLD -- uTx (U2.12), uRx (U2.13) and uRst (U2.14) -- therefore swing 0-5V,
+# and each net holds only the bridge pin, the CPLD pin and a J3 header pin: no series resistors,
+# no level shifter. Both directions break, for opposite reasons:
+#
+#   board -> host   The CPLD drives uRx at 3.3V, but the MCP2221A's VIH is 0.8*VDD = 4.0V at
+#                   VDD=5V, so a logic high is never reliably seen. Confirmed on hardware: the
+#                   boot ROM's 'K' never reaches the host.
+#   host -> board   The bridge drives uTx at 5V into a 3.3-V LVTTL input whose absolute maximum
+#                   is 4.6V. The pin's ESD clamp to VCCIO conducts continuously while the line
+#                   idles high, with nothing to limit the current. This stresses the part
+#                   whenever the board is plugged in, working UART or not.
+#
+# The fix is a board change, not a config change: run U5 at 3.3V per the datasheet's 3.3V
+# configuration -- lift pin 1 off VBus onto 3V3, and tie pin 11 (VUSB) to pin 1. 3V3 is already
+# regulated from VBus on-board by U6 (AMS1117-3.3), so nothing else moves, and the activity LEDs
+# keep working (their anodes stay on VBus through R5/R6, and a 3.3V high still leaves a red LED
+# dark). Until then, J3.19/J3.21 bring uTx/uRx out to the header for a 3.3V dongle.
+#
+# PIN_14 (uRst) drives the bridge's RST#. It is deliberately left unassigned: no port exists for
+# it, so RESERVE_ALL_UNUSED_PINS below makes it a tri-stated input, which is the only safe state
+# while U5 is at 5V -- the bridge's internal pull-up on RST# is what keeps it enumerating. Giving
+# the design a port to drive it is worth doing only after the 3.3V rework, since a 3.3V high
+# would not clear the 4.0V VIH either.
 set_location_assignment PIN_12 -to rxd
 set_location_assignment PIN_13 -to txd
 

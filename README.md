@@ -311,16 +311,48 @@ Differences from the EPM570, all carried by `BoardConfig.epm1270`:
   user-assigned), so **`WAI` keeps working on this board**, which it cannot on
   the test bed.
 
-Before populating that board: **its MCP2221A is powered from VBUS**, so `VDD` is
-5V and `VUSB` sits on its own decoupled net -- the datasheet's 5V configuration.
-Its `UTX` therefore drives 5V into pin 12 of a MAX II whose VCCIO is 3.3V and
-which is not 5V tolerant. Only that one signal is affected (`URX` and `RST#` are
-CPLD-driven, and 3.3V clears the MCP's 0.55xVDD input threshold). The fix is the
-datasheet's 3.3V configuration -- `VDD` to 3V3 and `VUSB` tied to `VDD` -- which
-on a bare board is a cut and a link; the activity LEDs keep working either way,
-since their anodes stay on VBUS through 680R and a 3.3V high sits below a red
-LED's forward voltage. Alternatively leave U5 unpopulated and use a 3.3V
-USB-serial dongle on J3.19/J3.21, which carry the same two signals.
+### Erratum: the UART cannot work as fabricated
+
+**U5 (MCP2221A) pin 1 `VDD` is wired to VBus**, so the bridge runs at 5V -- the
+datasheet's 5V configuration, with the internal regulator's output decoupled on
+`VUSB` (U5.11 + C19). All three of its signals to the CPLD swing 0-5V, and each
+net carries only the bridge pin, the CPLD pin and a J3 header pin: `uTx` =
+{U5.6, U2.12, J3.19}, `uRx` = {U5.5, U2.13, J3.21}, `uRst` = {U5.4, U2.14,
+J3.22}. No series resistors, no level shifter. **Both directions break, for
+opposite reasons:**
+
+| | | |
+|---|---|---|
+| board -> host | The CPLD drives `uRx` at 3.3V, but the MCP2221A's `VIH` is 0.8x`VDD` = **4.0V** at `VDD`=5V | a logic high is never reliably seen |
+| host -> board | The bridge drives `uTx` at 5V into a 3.3-V LVTTL input whose absolute maximum is **4.6V** | the pin's ESD clamp to VCCIO conducts whenever the line idles high, current-limited by nothing |
+
+The second one is not merely non-functional: it stresses the CPLD pin the whole
+time the board is plugged in, working UART or not.
+
+Confirmed on hardware, on the partially populated board: the EPM1270 programs
+and verifies over JTAG without error, and the host enumerates the bridge
+(`04d8:00dd`, `/dev/ttyACM0`) -- but listening across a re-program, which
+re-initialises the device and restarts the CPU, captures **zero bytes** where the
+boot ROM's `K` should arrive ~150ms later. That is the predicted symptom, so it
+says nothing yet about whether the CPU, the oscillator or the SRAM are alive:
+there is no path for them to answer on until this is fixed.
+
+The fix is a board change; nothing in the QSF can reach it. Run U5 at 3.3V per
+the datasheet's 3.3V configuration -- lift pin 1 off VBus onto 3V3, and tie pin
+11 (`VUSB`) to pin 1. 3V3 is already regulated from VBus on-board by U6
+(AMS1117-3.3), so no other net moves, and the activity LEDs keep working: their
+anodes stay on VBus through R5/R6, and a 3.3V high still leaves a red LED dark.
+On an unpopulated board that is a cut and a link; on this one it is a TSSOP-14
+rework. Without soldering, feed 3V3 externally at J2.11/J2.19/J2.30 or J4.4 with
+USB-C unplugged, leaving U5 unpowered, and use a 3.3V dongle on J3.19/J3.21 --
+accepting that `txd` then leaks a little into the unpowered bridge's ESD diode.
+
+`PIN_14` (`uRst`, the bridge's RST#) is deliberately left unassigned: no port
+exists for it, so `RESERVE_ALL_UNUSED_PINS` makes it a tri-stated input, which
+is the only safe state while U5 is at 5V -- the bridge's own internal pull-up on
+RST# is what keeps it enumerating. Giving the design a port to drive it is worth
+doing only after the rework, since a 3.3V high would not clear that 4.0V `VIH`
+either.
 
 `boards/coreep4ce6/` is a **bring-up test bed**, not a product: a Waveshare
 CoreEP4CE6 (EP4CE6E22C8, Cyclone IV E) on a carrier that reproduces the same
@@ -439,6 +471,7 @@ check.
 | `sbt fitEpm570`, `sbt fitEpm1270` | full Quartus compile; depend on `ufmMif`, because Quartus initialises the UFM from it |
 | `sbt fitCoreEp4ce6` | ditto for the test bed -- 26s from clean, including firmware and generation |
 | `sbt programCoreEp4ce6` | configures the FPGA over USB-Blaster |
+| `sbt programEpm570`, `sbt programEpm1270` | writes the CPLD's configuration flash and UFM -- **non-volatile**, so the board self-boots afterwards with no host attached |
 | `sbt "bringUp monitor.s"` | assembles, configures, and loads over serial -- 7s to a live prompt |
 
 Each `fit` prints the resource and timing summary that matters rather than

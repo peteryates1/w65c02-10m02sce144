@@ -41,6 +41,8 @@ lazy val hdl = (project in file("hdl"))
 //   sbt fitEpm570 / fitEpm1270    Quartus compile + fit/timing summary
 //   sbt fitCoreEp4ce6             ditto
 //   sbt programCoreEp4ce6         configure the FPGA over USB-Blaster
+//   sbt programEpm570             write the CPLD's config flash + UFM (persistent)
+//   sbt programEpm1270           ditto, EPM1270T144C5
 //   sbt "bringUp monitor.s"       configure, then load the image over serial
 //
 // Tool locations are settings rather than hardcoded, so a different Quartus
@@ -73,6 +75,8 @@ lazy val fitEpm570          = taskKey[Unit]("full Quartus compile of the EPM570T
 lazy val fitEpm1270         = taskKey[Unit]("full Quartus compile of the EPM1270T144C5 board")
 lazy val fitCoreEp4ce6      = taskKey[Unit]("full Quartus compile of the CoreEP4CE6 test bed")
 lazy val programCoreEp4ce6  = taskKey[Unit]("configure the CoreEP4CE6's FPGA over JTAG")
+lazy val programEpm570      = taskKey[Unit]("program the EPM570T100C5's config flash + UFM over JTAG")
+lazy val programEpm1270     = taskKey[Unit]("program the EPM1270T144C5's config flash + UFM over JTAG")
 lazy val bringUp            = inputKey[Unit]("configure the FPGA, then load an image over serial")
 
 // Rebuild only when a source is newer than the artifact. Deliberately simpler
@@ -120,16 +124,28 @@ def quartusCompile(bin: File, boardDir: File, project: String, log: Logger): Uni
       .foreach(l => log.info(l.trim))
 }
 
-def programSof(bin: File, boardDir: File, cable: String, log: Logger): Unit = {
-  val sof = boardDir / "output_files" / "w65c02_glue.sof"
-  log.info(s"quartus_pgm -c $cable -m JTAG -o p;${sof.getName}")
+// Two different things get called "programming" here, and on a bench the
+// difference matters. The Cyclone IV takes a .sof into SRAM configuration: live
+// immediately, gone at power-down, so a bad image costs a power cycle. MAX II
+// takes a .pof, which is a *non-volatile* write to the device's configuration
+// flash and -- on these boards -- to the UFM alongside it, which is how the boot
+// ROM gets in. It survives power-off and the part comes up running it, so from
+// then on the board self-boots with no host attached.
+def programImage(bin: File, boardDir: File, image: String, cable: String, log: Logger): Unit = {
+  val img = boardDir / "output_files" / image
+  if (!img.exists())
+    sys.error(s"$img does not exist -- run this board's fit task first")
+  log.info(s"quartus_pgm -c $cable -m JTAG -o p;${img.getName}")
   val rc = Process(Seq(quartusTool(bin, "quartus_pgm"), "-c", cable, "-m", "JTAG",
-                       "-o", s"p;${sof.getAbsolutePath}"), boardDir) !
+                       "-o", s"p;${img.getAbsolutePath}"), boardDir) !
     ProcessLogger(l => if (l.contains("successful") || l.contains("Error")) log.info(l.trim),
                   l => log.error(l))
   if (rc != 0) sys.error(s"quartus_pgm failed (exit $rc) -- is the USB-Blaster readable? " +
                          s"jtagconfig should list the device")
 }
+
+def programSof(bin: File, boardDir: File, cable: String, log: Logger): Unit =
+  programImage(bin, boardDir, "w65c02_glue.sof", cable, log)
 
 def firmwareDir(base: File): File = base / "firmware" / "w65c02"
 
@@ -211,6 +227,20 @@ programCoreEp4ce6 := {
   if (!(boardDir / "output_files" / "w65c02_glue.sof").exists())
     sys.error("w65c02_glue.sof not found -- run `sbt fitCoreEp4ce6` first")
   programSof(quartusBin.value, boardDir, jtagCable.value, streams.value.log)
+}
+
+// Deliberately *not* dependent on the fit task. Programming a CPLD is the one
+// step with a board on the end of it, and silently rebuilding first would mean a
+// source edit you had forgotten about going into the part. These program what
+// the last fit produced, and programImage fails loudly if there is nothing.
+programEpm570 := {
+  val boardDir = (ThisBuild / baseDirectory).value / "boards" / "epm570t100c5"
+  programImage(quartusBin.value, boardDir, "w65c02_glue.pof", jtagCable.value, streams.value.log)
+}
+
+programEpm1270 := {
+  val boardDir = (ThisBuild / baseDirectory).value / "boards" / "epm1270t144c5"
+  programImage(quartusBin.value, boardDir, "w65c02_glue.pof", jtagCable.value, streams.value.log)
 }
 
 bringUp := {
