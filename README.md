@@ -376,6 +376,14 @@ all**. A legacy A-to-C cable works, because a Type-A host's VBUS is live
 unconditionally. The fix before population is two 5.1k resistors, CC1 and CC2
 each to 0V.
 
+This is also why the CoreEP4CE6 never hit it and is no guide here. **The EPM1270
+is the only board in the tree with a Type-C connector**, so it is the only one
+that ever needed CC pull-downs: the carrier's `USB-231-ARY` brings out
+VBUS/D-/D+/GND with no CC pins in the footprint at all, and its VBUS is therefore
+unconditional. The EPM570 and both MAX10 boards fit no USB connector and rely on
+an external dongle. So a working CoreEP4CE6 says nothing about whether this
+board's VBUS ever turns on.
+
 This matters for diagnosis as much as for power, because it is one of several
 ways to get a board that programs over JTAG but never enumerates. The others are
 bad solder on the connector -- note that VBUS (A4/A9) and GND (A1/A12) are large
