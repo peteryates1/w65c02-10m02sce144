@@ -539,6 +539,28 @@ cycle** is required to run what was just written. That is also what makes the
 result unambiguous: a power cycle clears SRAM configuration, so anything running
 afterwards came from the EPCS.
 
+**Confirmed on hardware, 2026-12-07.** With the FPGA still holding the SFL, the
+board was power-cycled with nothing attached but power, and the UART produced:
+
+```
+00 00 00 ... (90 bytes)
+W65C02 MONITOR
+
+>
+```
+
+The leading nulls are the power-up transient -- `txd` floats low before the
+FPGA's I/O pull-ups come alive, which a UART reads as a run of null frames -- and
+then the banner. Nothing but power was connected: the FPGA configured itself from
+the EPCS16, its POR released the CPU, the boot ROM probed Flash bank 0, found
+`$F000` at `$1FFC`/`$1FFD` and handed over. **That is the whole chain working
+unattended**, and it is the point this board was built to reach.
+
+So the board is now a self-contained computer: FPGA configuration in the EPCS16,
+the monitor in Flash bank 0, and `W` to update that Flash from the monitor
+itself. JTAG and the serial loader are development conveniences from here, not
+requirements.
+
 One thing that makes power-on safe here, worth knowing because it is not
 obvious: during configuration the FPGA's user I/O are tri-stated with weak
 pull-ups, so `cpuResB` and `cpuBe` float high -- the CPU is neither held in reset
