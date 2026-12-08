@@ -1,0 +1,70 @@
+# Quartus project: M68kProbeTop on the MC68SEC000 + CoreEP4CE6 carrier
+# (SCH_MC68SEC000-CoreEP4CE6). Bring-up bitstream only -- it holds the 68SEC000 in reset and
+# exercises UART1 and one status LED. See M68kProbeTop.scala's header for why a probe comes first.
+#
+# Every pin number here was extracted from the schematic's own netlist rather than typed from the
+# drawing: the CoreEP4CE6 module symbol carries the FPGA pin number as its pin NAME, so each net
+# gives signal -> module pin -> FPGA pin directly. 80 signals total on the carrier; this project
+# assigns only the 19 that M68kProbeTop's io actually contains.
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY M68kProbeTop
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVTTL"
+set_global_assignment -name SDC_FILE m68k_probe.sdc
+set_global_assignment -name VERILOG_FILE generated/M68kProbeTop.v
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 18.1.1
+set_global_assignment -name LAST_QUARTUS_VERSION "18.1.1 Lite Edition"
+
+# Same trap as both W65C02 CoreEP4CE6 projects, on a different signal: this carrier puts the CPU's
+# /IPL1 on pin 101, which is the device's nCEO. Quartus reserves nCEO after configuration for
+# chaining across multiple devices; there is one FPGA here, so release it as regular I/O.
+set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
+
+# Weak pull-ups, not plain tri-state, for everything this bitstream does not assign -- which is
+# most of the board: all 24 address lines, all 16 data lines, the SD card interface, UART0, and
+# the CPU's own outputs (/AS, /UDS, /LDS, R/W, FC0-2, /BR). With /RESET and /HALT both asserted
+# the 68SEC000 tri-states its address and data buses, so those nets would otherwise float across
+# the LED array and the SRAM's inputs.
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED WITH WEAK PULL-UP"
+
+# ---- clock ----
+# Pin 23 is the dedicated clock input (CLK0) fed by the CoreEP4CE6's onboard 50MHz oscillator.
+# It is on the module, not this carrier, which is why it does not appear in the carrier netlist.
+set_location_assignment PIN_23 -to clk50
+
+# ---- MC68SEC000 (U1) control ----
+set_location_assignment PIN_87  -to cpuResetN
+set_location_assignment PIN_86  -to cpuHaltN
+set_location_assignment PIN_84  -to cpuMode
+set_location_assignment PIN_85  -to cpuClk
+set_location_assignment PIN_76  -to cpuDtackN
+set_location_assignment PIN_99  -to cpuBerrN
+set_location_assignment PIN_98  -to cpuAvecN
+set_location_assignment PIN_103 -to cpuIplN[0]
+set_location_assignment PIN_101 -to cpuIplN[1]
+set_location_assignment PIN_100 -to cpuIplN[2]
+set_location_assignment PIN_83  -to cpuBgN
+
+# ---- IS61WV25616 (U5) control ----
+set_location_assignment PIN_65 -to sramCeN
+set_location_assignment PIN_66 -to sramOeN
+set_location_assignment PIN_59 -to sramWeN
+set_location_assignment PIN_67 -to sramUbN
+set_location_assignment PIN_64 -to sramLbN
+
+# ---- UART1 (U4, CH340E) ----
+# Directions are from the FPGA's point of view, which is the OPPOSITE of the net names: the nets
+# are named for the bridge, so UART1_TxD (the bridge's output) is this design's rxd. Note txd is
+# PIN_128 here, not PIN_127 as on the W65C02 carrier -- PIN_127 is UART1_RTSb on this board, so
+# copying the other project's assignment would drive the bridge's RTS# instead of its RXD.
+# net UART1_TxD
+set_location_assignment PIN_126 -to rxd
+# net UART1_RxD
+set_location_assignment PIN_128 -to txd
+# net UART1_CTSb
+set_location_assignment PIN_129 -to ctsN
+
+# ---- status ----
+# Net "115" on the schematic: FPGA pin 115 -> R69 (680R) -> D69 -> 0V.
+set_location_assignment PIN_115 -to led

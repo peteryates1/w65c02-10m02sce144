@@ -45,6 +45,8 @@ lazy val hdl = (project in file("hdl"))
 //   sbt fitBootstrapCoreEp4ce6    Quartus compile of the CoreEP4CE6 bootstrap image
 //   sbt provisionFlashCoreEp4ce6  load it (volatile) and write monitor.s into Flash bank 0
 //   sbt configFlashCoreEp4ce6     write the CoreEP4CE6's EPCS16 so it boots standalone
+//   sbt fitM68kProbe              compile the MC68SEC000 carrier's bring-up bitstream
+//   sbt programM68kProbe          load it over JTAG (volatile)
 //   sbt programEpm570             write the CPLD's config flash + UFM (persistent)
 //   sbt programEpm1270           ditto, EPM1270T144C5
 //   sbt "bringUp monitor.s"       configure, then load the image over serial
@@ -89,6 +91,9 @@ lazy val provisionFlashCoreEp4ce6 = taskKey[Unit]("load the bootstrap bitstream 
 lazy val configFlashCoreEp4ce6 = taskKey[Unit]("write the CoreEP4CE6's EPCS so it boots standalone")
 lazy val programEpm570      = taskKey[Unit]("program the EPM570T100C5's config flash + UFM over JTAG")
 lazy val programEpm1270     = taskKey[Unit]("program the EPM1270T144C5's config flash + UFM over JTAG")
+lazy val generateM68kProbe  = taskKey[Unit]("generate Verilog for the MC68SEC000 carrier's bring-up bitstream")
+lazy val fitM68kProbe       = taskKey[Unit]("full Quartus compile of the MC68SEC000 carrier probe")
+lazy val programM68kProbe   = taskKey[Unit]("configure the MC68SEC000 carrier's FPGA with the probe over JTAG")
 lazy val bringUp            = inputKey[Unit]("configure the FPGA, then load an image over serial")
 
 // Rebuild only when a source is newer than the artifact. Deliberately simpler
@@ -308,6 +313,27 @@ configFlashCoreEp4ce6 := {
                   l => log.error(l))
   if (rc != 0) sys.error(s"EPCS programming failed (exit $rc)")
   log.info("done -- POWER CYCLE the board to boot from the EPCS (the FPGA currently holds the SFL)")
+}
+
+// ---- MC68SEC000 + CoreEP4CE6 carrier (SCH_MC68SEC000-CoreEP4CE6) ----
+// A bring-up bitstream, not glue logic: it holds the 68SEC000 in reset and exercises UART1 plus
+// one status LED, to establish the pin map and the serial path before any 68k bus interface
+// exists. Same relationship to the eventual m68k design that the bootstrap targets have to the
+// W65C02 glue -- its own top-level and its own .sof. See M68kProbeTop.scala's header.
+generateM68kProbe := Def.taskDyn {
+  (hdl / Compile / runMain).toTask(" glue.boards.M68kProbeTopVerilog")
+}.value
+
+fitM68kProbe := {
+  generateM68kProbe.value
+  quartusCompile(quartusBin.value,
+                 (ThisBuild / baseDirectory).value / "boards" / "coreep4ce6-m68k-probe",
+                 "m68k_probe", streams.value.log)
+}
+
+programM68kProbe := {
+  val boardDir = (ThisBuild / baseDirectory).value / "boards" / "coreep4ce6-m68k-probe"
+  programImage(quartusBin.value, boardDir, "m68k_probe.sof", jtagCable.value, streams.value.log)
 }
 
 fitCoreEp4ce6 := {
